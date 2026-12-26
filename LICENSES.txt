@@ -1,0 +1,87 @@
+TỪ CHIẾN HSK5 - NGUỒN HÌNH ẢNH VÀ GIẤY PHÉP / SOURCES AND LICENCES
+
+Bố cục bản đồ, tòa nhà, 11 dòng súng cùng cách nạp đạn, kill banner và màn kết liễu của chúng, dao, các vũ khí cận chiến
+và điệu múa, trang phục, kỹ năng, hiệu ứng, âm thanh và giao diện được làm riêng cho game này.
+Những phần dưới đây lấy từ các nguồn cho phép sử dụng tự do.
+(The map layouts, buildings, the 11 rifle lines with their reloads, kill banners and finishers, the close-combat weapons and
+their moves, outfits, abilities, effects, sounds and interface were made for this game.
+The parts below come from freely licensed sources.)
+
+
+1. THÂN HÌNH, KHUÔN MẶT VÀ DÁNG ĐI CỦA NHÂN VẬT / CHARACTER BODIES, FACES AND WALKING ANIMATIONS
+   Microsoft Rocketbox Avatar Library, https://github.com/microsoft/Microsoft-Rocketbox
+   Đã chỉnh sửa: đổi trang phục, màu sắc, phụ kiện, giảm số tam giác. Hai bàn tay ở góc nhìn thứ nhất cũng lấy từ đây.
+   (Changed for this game: outfits, colours, accessories, fewer triangles. The first-person hands come from here too.)
+
+MIT License
+
+Copyright (c) 2020 Microsoft
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+2. BẦU TRỜI / SKIES - CC0 1.0 (phạm vi công cộng / public domain)
+   HDRI Haven (nay là / now Poly Haven), https://polyhaven.com
+   umhlanga_sunrise, kloofendal_48d_partly_cloudy, goegap
+
+
+3. VÂN BỀ MẶT / SURFACES - CC0 1.0 (phạm vi công cộng / public domain)
+   Texture Haven (nay là / now Poly Haven), https://polyhaven.com
+   brown_planks_04, rock_05, sandstone_cracks
+   CC0 Textures (nay là / now ambientCG), https://ambientcg.com
+   Wood027, WoodFloor041, Fabric026, Snow003, Rock023
+   cgbookcase, https://www.cgbookcase.com
+   Sandy_gravel_01
+
+   Các vân gạch, ngói, vữa, đá lát còn lại được tính toán riêng cho game.
+   (The other brick, roof tile, plaster and paving surfaces were computed for this game.)
+
+
+4. CHỮ TRÊN BIỂN HIỆU, SÚNG VÀ VŨ KHÍ / LETTERING ON THE SIGNS, RIFLES AND WEAPONS
+   Vẽ bằng ba phông, SIL Open Font License 1.1 (Drawn with three fonts):
+   Ma Shan Zheng, https://fonts.google.com/specimen/Ma+Shan+Zheng
+   Zhi Mang Xing, Copyright 2018 The Zhi Mang Xing Project Authors, https://github.com/googlefonts/zhimangxing
+   ZCOOL QingKe HuangYou (biển đèn neon / neon signs), https://fonts.google.com/specimen/ZCOOL+QingKe+HuangYou
+   Bảng chữ LED và chữ nhỏ trên súng vẽ bằng WenQuanYi Zen Hei; trong game chỉ có hình đã vẽ, không có phông.
+   (LED panels and small letters on the rifles were drawn with WenQuanYi Zen Hei; only the drawn pictures are included, not the font.)
+   Bài thơ trên quạt / The poem on the fan: 苏轼, 六月二十七日望湖楼醉书 (Tô Thức, 1072)
+
+
+5. TRANH THỦY MẶC TRÊN QUẠT / INK LANDSCAPE ON THE FAN
+   Vẽ bằng {Shan, Shui}*, https://github.com/LingDong-/shan-shui-inf
+   MIT License, Copyright (c) 2018 Lingdong Huang (nội dung giấy phép giống mục 1 / same licence text as in part 1)
+
+
+6. TIẾNG SÚNG / GUN SOUNDS - CC0 1.0 (phạm vi công cộng / public domain)
+   Deases/GunLib, https://github.com/Deases/GunLib
+   ak47_shot, ak47_silenced, awp_shot, deagle_shot, mp5_shot, ak47_reload
+   Chỉ dùng cho tiếng nổ của phát bắn và vài tiếng cơ khí, đã chỉnh sửa. Mọi âm thanh khác (nạp đạn, rút súng, hạ gục,
+   kết liễu, múa) được tính toán riêng cho game.
+   (Used, with changes, only for the crack of the shots and a few mechanical clicks. All other sounds were computed for this game.)
+
+
+7. PHẦN MỀM / SOFTWARE
+   three.js r150, MIT License, Copyright 2010-2023 three.js authors, https://threejs.org
+
+App version
+-----------
+three.js r150: Copyright (c) 2010-2023 three.js authors. MIT License.
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Fonts in fonts/ (parts of): Oswald (The Oswald Project Authors), Be Vietnam Pro (The Be Vietnam Pro Project Authors), Ma Shan Zheng (Ma ShanZheng Project Authors). SIL Open Font License 1.1, https://openfontlicense.org
