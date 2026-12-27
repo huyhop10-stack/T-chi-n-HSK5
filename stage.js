@@ -3,7 +3,7 @@
 window.STAGE = (() => {
 const T = window.THREE, W = window.WORLD, U = W.U, V3 = T.Vector3, canvas = document.getElementById('c'), LOCAL = /^(localhost|127\.)/.test(location.hostname);
 const PHONE = matchMedia('(pointer: coarse)').matches; W.small = PHONE || (navigator.deviceMemory || 8) <= 4; // phones, and computers with little memory: big pictures at half size
-const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const plainPage = { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }, renderer = new T.WebGLRenderer(Object.assign({ canvas, context: canvas.getContext('webgl2', plainPage) || undefined }, plainPage)); // the page only gets the finished picture, and nothing shines through it; edges are smoothed in a buffer of our own, see below
 renderer.debug.checkShaderErrors = LOCAL; // asking for errors makes the browser wait for every shader
 renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.autoClear = false;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = PHONE ? T.PCFShadowMap : T.PCFSoftShadowMap; W.aniso = Math.min(PHONE ? 4 : 8, renderer.capabilities.getMaxAnisotropy());
@@ -18,11 +18,53 @@ function follow(x, z) { // the shadow window goes where the player looks, in who
   sun.target.position.set(0, 0, 0).addScaledVector(sx, a).addScaledVector(sy, b).addScaledVector(dir, c); sun.position.copy(sun.target.position).addScaledVector(dir, 60);
 }
 
+/* The map shaders look for a moving shadow only where somebody stands between the ground and the sun: U.cst = these places in the shadow picture (middle, half size).
+   Whoever is drawn into the shadow picture is on the list by itself; more than eight share the last place. */
+const seen = new Set(), cc = new V3(), ca = new V3(), cb = new T.Vector4(); let casting = false, clean = false, ownNow = false; const direct = renderer.renderBufferDirect;
+renderer.renderBufferDirect = function (cam, sc, g, m, o, gr) { if (casting) seen.add(o); return direct.call(renderer, cam, sc, g, m, o, gr); };
+function casters() {
+  const map = renderer.shadowMap, was = map.render; map.render = function (lights, sc, cam) {
+    if (lights.length && map.enabled && (map.autoUpdate || map.needsUpdate)) {
+      if (ownNow) { own.g.visible = true; own.skins.forEach(k => k.update()); } seen.clear(); casting = true; try { was.call(map, lights, sc, cam); } finally { casting = false; if (ownNow) own.g.visible = false; } /* the player's own body is only in this picture */
+      const L = U.cst.value, M = sun.shadow.matrix, pad = 3 / U.shN.value; let n = 0; for (const skin of [true, false]) for (const o of seen) { if (!!o.isSkinnedMesh !== skin) continue; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const b = g.boundingSphere; cc.copy(b.center).applyMatrix4(o.matrixWorld); const r = (skin ? Math.max(2.2, b.radius) : b.radius) * o.matrixWorld.getMaxScaleOnAxis() / (2 * SH) + pad; ca.copy(cc).applyMatrix4(M); cb.set(ca.x, ca.y, r, r); let in1 = false; for (let i = 0; i < n && !in1; i++) in1 = Math.abs(ca.x - L[i].x) + r <= L[i].z && Math.abs(ca.y - L[i].y) + r <= L[i].w; if (in1) continue; /* a rifle in somebody's hands */
+        if (n < L.length) L[n++].copy(cb); else { const l = L[L.length - 1], x0 = Math.min(l.x - l.z, cb.x - r), x1 = Math.max(l.x + l.z, cb.x + r), y0 = Math.min(l.y - l.w, cb.y - r), y1 = Math.max(l.y + l.w, cb.y + r); l.set((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2); } }
+      U.cstN.value = n;
+    }
+    if (clean) { clean = false; renderer.clear(); } // only now: whoever wipes the picture before the shadows are drawn makes a phone store it empty and fetch it again
+  };
+}
+casters();
+const wipe = () => { clean = true; }; // the next scene starts on an empty picture
+
+/* ---- the picture before it goes to the page ----
+   Every scene is drawn into a buffer with four samples a dot; settle() makes one of them, post.js works on that and paints the page. The page itself used to have the four samples: then the finished picture had to be copied out of it and painted over it, and a phone
+   carried some 200 MB for every single frame between chip and memory. Now it is stored once and read once.
+   For three.js this buffer is the screen: setRenderTarget(null) leads here, the same colours and the same programs. */
+/* The bones of a body travel to the chip as a small picture. three.js sends them with every render(): in the port twice for one frame, for the mirror in the street and for the scene itself. The second time the chip is already working with them, so a phone breaks off what it is
+   drawing, stores the whole picture and fetches it back, some 70 MB each time. Nobody moves in between, once is enough. And all of them go before anything is drawn (bones): older iPhones break off at every one that comes later. */
+let shot = 0; { const up = T.Skeleton.prototype.update; T.Skeleton.prototype.update = function () { if (this.shot === shot) return; this.shot = shot; up.call(this); }; }
+let buf = null; const setTarget = renderer.setRenderTarget.bind(renderer); renderer.setRenderTarget = (t, f, m) => { if (casting) { const gl = renderer.getContext(); if (renderer.getRenderTarget() === sun.shadow.map && t !== sun.shadow.map) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); } /* how deep things lie in the shadow picture is never read again: a phone need not store it */ setTarget(t || buf && buf.scr || null, f, m); }; const page = () => setTarget(null);
+function buffer(w, h, samples = 4) {
+  const gl = renderer.getContext(); if (gl.isContextLost()) return; if (buf && buf.w === w && buf.h === h && buf.want === samples) return; const o = { linear: 1, w, h, want: samples, many: 0 }, opt = { depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }; if (buf) drop();
+  const as = t => { t.isXRRenderTarget = true; t.texture.encoding = T.sRGBEncoding; return t; }, n = Math.min(samples, gl.getParameter(gl.MAX_SAMPLES) || 0); while (n > 1 && gl.getError()) ;
+  if (n > 1) { o.out = new T.WebGLRenderTarget(w, h, opt); setTarget(o.out); const to = renderer.properties.get(o.out).__webglFramebuffer, st = renderer.state; o.f = gl.createFramebuffer(); o.c = gl.createRenderbuffer(); o.d = gl.createRenderbuffer(); o.to = to;
+    gl.bindRenderbuffer(gl.RENDERBUFFER, o.c); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, gl.RGBA8, w, h); gl.bindRenderbuffer(gl.RENDERBUFFER, o.d); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, n, gl.DEPTH_COMPONENT24, w, h); gl.bindRenderbuffer(gl.RENDERBUFFER, null);
+    st.bindFramebuffer(gl.FRAMEBUFFER, o.f); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, o.c); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, o.d); let ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    if (ok) { gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); o.many = n; settle(o); ok = !gl.getError(); } if (ok) { o.scr = as(new T.WebGLRenderTarget(w, h, opt)); renderer.setRenderTargetFramebuffer(o.scr, o.f); o.pic = o.out.texture; } else { o.many = 0; st.bindFramebuffer(gl.FRAMEBUFFER, null); [o.c, o.d].forEach(x => gl.deleteRenderbuffer(x)); gl.deleteFramebuffer(o.f); o.out.dispose(); o.f = o.out = null; } }
+  if (!o.many) { o.scr = as(new T.WebGLRenderTarget(w, h, Object.assign({}, opt, { depthBuffer: true }))); o.pic = o.scr.texture; } // a chip that cannot do it: plain edges, everything else as usual
+  buf = o; renderer.setRenderTarget(null);
+}
+function drop() { const gl = renderer.getContext(), o = buf; buf = null; setTarget(null); if (o.f) { gl.deleteFramebuffer(o.f); gl.deleteRenderbuffer(o.c); gl.deleteRenderbuffer(o.d); o.out.dispose(); } else o.scr.dispose(); }
+function settle(o) { // the samples of every dot become one; nothing else of the buffer is needed again, and a phone is told so
+  if (!o.many) return; const gl = renderer.getContext(), st = renderer.state; st.bindFramebuffer(gl.FRAMEBUFFER, o.f); gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, o.f); st.bindFramebuffer(gl.DRAW_FRAMEBUFFER, o.to); st.setScissorTest(false);
+  gl.blitFramebuffer(0, 0, o.w, o.h, 0, 0, o.w, o.h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
+}
+
 /* ---- size of the picture ---- */
 const cap = Math.max(1, Math.min(2, devicePixelRatio || 1)), LV = [.7, .85, 1, 1.15, 1.3, 1.5, 1.75].filter(x => x < cap - .04 && (!PHONE || x >= 1)).concat(cap); // drawn pixels per screen pixel; a phone never gets less than one, it looks like fog there
 let lv = 0, mode = 'auto', Q = 1, wantLow = false, fps = 60, saved = {}, save = null; const nearest = r => LV.reduce((b, x, i) => Math.abs(x - r) < Math.abs(LV[b] - r) ? i : b, 0);
 const views = []; // called after every change of size
-let hand = 55; function resize() { const w = Math.max(1, VIEW.w), h = Math.max(1, VIEW.h); renderer.setPixelRatio(LV[lv]); renderer.setSize(w, h, false); camera.aspect = vmCam.aspect = w / h; vmCam.fov = hand = w < h ? 70 : 55; if (w < h) vmCam.setViewOffset(w, h, w * .06, -h * .11, w, h); else vmCam.clearViewOffset(); camera.updateProjectionMatrix(); /* upright phone: the rifle smaller and lower, or it would hide half the view */ vmCam.updateProjectionMatrix(); lens(camera.fov); views.forEach(f => f()); }
+let hand = 55; function resize() { const w = Math.max(1, VIEW.w), h = Math.max(1, VIEW.h); renderer.setPixelRatio(LV[lv]); renderer.setSize(w, h, false); buffer(canvas.width, canvas.height); camera.aspect = vmCam.aspect = w / h; vmCam.fov = hand = w < h ? 70 : 55; if (w < h) vmCam.setViewOffset(w, h, w * .06, -h * .11, w, h); else vmCam.clearViewOffset(); camera.updateProjectionMatrix(); /* upright phone: the rifle smaller and lower, or it would hide half the view */ vmCam.updateProjectionMatrix(); lens(camera.fov); views.forEach(f => f()); }
 function lens(fov) { U.px.value = canvas.height / 2 / Math.tan(fov * Math.PI / 360); }
 function level(i) { i = Math.max(0, Math.min(LV.length - 1, i)); if (i === lv) return; lv = i; resize(); }
 const keep = () => { if (saved.r === LV[lv]) return; saved.r = LV[lv]; if (save) save(saved); }; // what suits this machine, for the next visit
@@ -61,12 +103,15 @@ function calm() { if (PHONE) { wantUp = false; if (!wantLow || lean) return fals
 const jobs = {}, nap = ms => new Promise(r => setTimeout(r, ms)); let free = Promise.resolve(), onReady = () => {};
 const only = (sc, list) => ({ isScene: true, environment: sc.environment, fog: null, traverseVisible: f => sc.traverseVisible(o => { if (o.isLight) f(o); }), traverse: f => list.forEach(o => o.traverse(f)) }); // just these objects under the scene's lights
 function prepare(id) { // everything a match on this map needs. { p: 0..1, ok: ready, end: promise that always resolves }
-  if (jobs[id] && !jobs[id].bad) return jobs[id]; const j = jobs[id] = { p: 0, ok: false, bad: false }, G = gear.load(), all = 1 + 1 + PEOPLE.IDS.length + G.length; let a = 0, b = 0; const up = () => { j.p = Math.min(.97, a * .74 + b / all * .2); };
+  const o = jobs[id]; if (o && !o.bad) { // a map that was played before: another one took its place on the chip meanwhile, so its pictures come back now, behind the loading sheet, and not one after the other in the first seconds of the round
+    if (o.ok && idle() && W.away(id) && (o.again || 0) < 3) { o.again = (o.again || 0) + 1; o.ok = false; o.p = .94; o.end = free = free.then(() => warm(id, o)).catch(() => {}).then(() => { if (!W.away(id)) o.again = 0; o.p = 1; o.ok = true; onReady(id); }); } return o;
+  }
+  if (idle()) W.keep(id); /* the pictures of the map before go first: two maps at once are 100 MB more than one */ const j = jobs[id] = { p: 0, ok: false, bad: false }, G = gear.load(), all = 1 + 1 + PEOPLE.IDS.length + G.length; let a = 0, b = 0; const up = () => { j.p = Math.min(.97, a * .74 + b / all * .2); };
   const soft = p => p.then(() => { b++; up(); }, () => {}); // the game also works without these
   j.end = (async () => {
     const extra = Promise.all([soft(ARMS.load()), window.LIFE && soft(LIFE.load()), ...PEOPLE.IDS.map(i => soft(PEOPLE.load(i))), ...G.map(soft)]);
     try { await W.load(id, x => { a = x; up(); }); } catch (e) { j.bad = true; return; }
-    await extra; await (free = free.then(() => warm(id, j)).catch(e => { if (LOCAL) console.error(e); })); j.p = 1; j.ok = true; onReady(id);
+    await Promise.race([extra, nap(8000)]); /* a file that hangs may not hold up the match: whoever comes late comes in at the next round */ await (free = free.then(() => warm(id, j)).catch(e => { if (LOCAL) console.error(e); })); j.p = 1; j.ok = true; onReady(id);
   })(); return j;
 }
 let gear = { load: () => [], tex: () => [] }; // from game.js: the chosen hands and close-combat weapon, and their pictures
@@ -77,7 +122,7 @@ async function warm(id, j) { // hand the pictures to the graphics chip one by on
   if (!idle()) return; W.keep(id); let k = 0; const list = W.textures(id).concat(...PEOPLE.IDS.filter(PEOPLE.ready).map(i => { const L = PEOPLE.lib[i]; return [L.map, L.nor, L.hair]; })); list.push(...gear.tex(), ...(window.LIFE ? LIFE.tex() : []));
   for (const t of list) { if (!idle()) return; await PICS.back(t); if (!idle()) return; renderer.initTexture(t); j.p = .94 + .03 * ++k / list.length; await nap(4); }
   const R = W.build(id); plant(id); for (const m of R.group.children) { if (!idle()) return; renderer.compile(only(scene, [m]), camera); await nap(4); }
-  if (window.POST) POST.run(id, camera, dir, sun.color, true); await nap(4);
+  settle(buf); POST.run(id, camera, dir, sun.color, true, buf.pic); renderer.setRenderTarget(null); await nap(4);
   const c = PEOPLE.make(PEOPLE.IDS.find(PEOPLE.ready), {}), [big, hands] = more(); for (const o of [c].concat(big).filter(Boolean)) { renderer.compile(only(scene, [o]), camera); await nap(4); }
   vmScene.environment = W.env(renderer, id); for (const o of hands) { if (!idle()) return; renderer.compile(only(vmScene, [o]), vmCam); await nap(4); }
   for (const o of FX.samples()) { renderer.compile(only(scene, [o]), camera); await nap(4); }
@@ -91,39 +136,46 @@ const plant = id => { if (lean) return; const d = window.HC && HC.MAPS.find(m =>
 var shown = '';
 function dress(def, group) {
   const R = W.ready(def.id) ? W.build(def.id) : null; U.on.value = R ? 1 : 0; shown = R ? def.id : '';
-  if (R) { W.keep(def.id); plant(def.id); group.add(R.group); renderer.toneMappingExposure = R.L.expo; dir.fromArray(R.J.sun).normalize(); [sun, vmSun].forEach(l => l.color.setRGB(...R.J.sunCol)); vmScene.environment = W.env(renderer, def.id); scene.background = null; }
+  if (R) { W.keep(def.id); plant(def.id); group.add(R.group); renderer.toneMappingExposure = R.L.expo; dir.fromArray(R.J.sun).normalize(); [sun, vmSun].forEach(l => l.color.setRGB(...R.J.sunCol)); shine(def.id); scene.background = null; }
   else { renderer.toneMappingExposure = .9; dir.set(-.5, .75, .35).normalize(); [sun, vmSun].forEach(l => l.color.set(def.pal.sun)); vmScene.environment = studio(); scene.background = new T.Color(def.pal.sky[2]); }
   vmSun.position.copy(dir); return !!R;
 }
+/* what shines in the rifle is made from the picture of the sky. Should that be away (another map took its place, or the chip lost everything), the light of the studio stands in until it is back */
+async function shine(id) { const R = W.lib[id], u = R.sky.userData.pic; if (u && u.need) { vmScene.environment = studio(); await PICS.back(R.sky); if (shown !== id || W.lib[id] !== R || u.need) return; } vmScene.environment = W.env(renderer, id); }
 /* light of a photo studio, for the armoury and as a stand-in */
 let stu = null; function studio() {
   if (stu) return stu; const s = new T.Scene(), box = (c, k, w, h, x, y, z) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(c).multiplyScalar(k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m); };
-  s.background = new T.Color(0x1b2430); box(0xffffff, 9, 6, 3, 0, 6, -1); box(0xbfe8ff, 5, 2, 6, -6, 1, -2); box(0xffc9a0, 4, 2, 6, 6, 1, 1); box(0xffffff, 3, 8, 1.2, 0, 1.5, 7); box(0x2a3440, 1, 14, 14, 0, -5, 0); const p = new T.PMREMGenerator(renderer), on = U.on.value; stu = p.fromScene(s, .03).texture; p.dispose(); U.on.value = on; return stu;
+  s.background = new T.Color(0x1b2430); box(0xffffff, 9, 6, 3, 0, 6, -1); box(0xbfe8ff, 5, 2, 6, -6, 1, -2); box(0xffc9a0, 4, 2, 6, 6, 1, 1); box(0xffffff, 3, 8, 1.2, 0, 1.5, 7); box(0x2a3440, 1, 14, 14, 0, -5, 0); const p = new T.PMREMGenerator(renderer), on = U.on.value; stu = W.cubed(renderer, p.fromScene(s, .03)).texture; p.dispose(); U.on.value = on; return stu;
 }
 canvas.addEventListener('webglcontextlost', e => e.preventDefault()); // phones may take the graphics memory back while the game is in the background; the pictures are sent again afterwards
-canvas.addEventListener('webglcontextrestored', () => { stu = null; W.lost(); if (shown) vmScene.environment = W.env(renderer, shown); views.forEach(f => f()); });
+canvas.addEventListener('webglcontextrestored', () => {
+  const plain = !shown || vmScene.environment === stu; stu = null; counted = false; casters(); buf = null; buffer(canvas.width, canvas.height); W.lost(); vmScene.environment = studio(); views.forEach(f => f()); if (plain) return;
+  for (const t of [W.lib[shown].sky, ...gear.tex()]) { t.dispose(); PICS.back(t); } /* what is nearest comes back first */ shine(shown); });
 /* the wet ground mirrors the street: the same scene once more, seen from below, at half size */
 let mir = null; const mcam = new T.PerspectiveCamera(), msz = new T.Vector2(), mrot = new T.Matrix4(), look = new V3(), bias = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
 const pl = new T.Plane(), cp = new T.Vector4(), cq = new T.Vector4(); function cut() { // nothing below the ground may hide the view from down there: the near edge of the picture is laid along the ground
   pl.set(look.set(0, 1, 0), .01).applyMatrix4(mcam.matrixWorldInverse); cp.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant); const e = mcam.projectionMatrix.elements; cq.set((Math.sign(cp.x) + e[8]) / e[0], (Math.sign(cp.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); cp.multiplyScalar(2 / cp.dot(cq)); e[2] = cp.x; e[6] = cp.y; e[10] = cp.z + 1; e[14] = cp.w;
 }
 function mirror(eye = camera) {
-  const L = W.LOOK[shown]; if (Q < 2 || !L || !L.wet) { U.refK.value = 0; if (mir && Q < 2) { mir.dispose(); mir = null; U.tRef.value = null; } return; } renderer.getDrawingBufferSize(msz); const w = Math.max(2, msz.x >> 1), h = Math.max(2, msz.y >> 1);
+  const L = W.LOOK[shown]; if (Q < 2 || !L || !L.wet) { U.refK.value = 0; if (mir && Q < 2) { mir.dispose(); mir = null; U.tRef.value = null; } return; } renderer.getDrawingBufferSize(msz); const w = Math.max(2, msz.x / 2 | 0), h = Math.max(2, msz.y / 2 | 0);
   if (!mir || mir.width !== w || mir.height !== h) { if (mir) mir.dispose(); mir = new T.WebGLRenderTarget(w, h, { minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true }); mir.isXRRenderTarget = true; mir.texture.encoding = T.sRGBEncoding; U.tRef.value = mir.texture; } // told to be a screen, so the very same shaders are used
   eye.updateMatrixWorld(); mcam.position.set(eye.position.x, -eye.position.y, eye.position.z); mrot.extractRotation(eye.matrixWorld); look.set(0, 0, -1).applyMatrix4(mrot).add(eye.position); look.y = -look.y; mcam.up.set(0, 1, 0).applyMatrix4(mrot); mcam.up.y = -mcam.up.y; mcam.lookAt(look); mcam.up.negate(); mcam.lookAt(look); mcam.near = eye.near; mcam.far = eye.far; mcam.updateMatrixWorld(); mcam.projectionMatrix.copy(eye.projectionMatrix); mcam.projectionMatrixInverse.copy(eye.projectionMatrixInverse);
   U.refM.value.copy(bias).multiply(mcam.projectionMatrix).multiply(mcam.matrixWorldInverse); cut(); const R = W.lib[shown], hide = [R.floor, window.LIFE && LIFE.flat].concat(window.FX && FX.flat ? FX.flat() : []).filter(Boolean), was = hide.map(o => o.visible), au = renderer.shadowMap.autoUpdate; hide.forEach(o => { o.visible = false; }); renderer.shadowMap.autoUpdate = false; U.refK.value = 0; const tr = U.tRef.value; U.tRef.value = null;
-  ownShow(true); renderer.setRenderTarget(mir); renderer.clear(); renderer.render(scene, mcam); renderer.setRenderTarget(null); ownShow(false); U.tRef.value = tr; renderer.shadowMap.autoUpdate = au; hide.forEach((o, i) => { o.visible = was[i]; }); U.refK.value = 1;
+  U.lite.value = 1; renderer.setRenderTarget(mir); renderer.clear(); renderer.render(scene, mcam); U.lite.value = 0; renderer.setRenderTarget(null); U.tRef.value = tr; renderer.shadowMap.autoUpdate = au; hide.forEach((o, i) => { o.visible = was[i]; }); U.refK.value = 1;
 }
 /* the player's own body: only its shadow and its image in the wet ground are ever seen */
-let own = null; const ownShow = v => { if (own) for (const m of own.mats) m.colorWrite = m.depthWrite = v; };
-function setOwn(g) { if (own) own.g.removeFromParent(); own = null; if (!g) return; const mats = [], c = m => { const k = m.clone(); k.onBeforeCompile = m.onBeforeCompile; k.customProgramCacheKey = m.customProgramCacheKey; mats.push(k); return k; }; g.traverse(o => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(c) : c(o.material); o.frustumCulled = false; } }); own = { g, mats }; scene.add(g); ownShow(false); }
+let own = null; function setOwn(g) { if (own) { own.g.removeFromParent(); own.skins.forEach(k => k.dispose()); } own = null; if (!g) return; const skins = []; g.traverse(o => { if (o.isMesh) o.frustumCulled = false; if (o.isSkinnedMesh) skins.push(o.skeleton); }); own = { g, skins }; scene.add(g); }
+const bones = sc => { sc.updateMatrixWorld(); sc.matrixWorldAutoUpdate = false; sc.traverseVisible(o => { if (!o.isSkinnedMesh) return; const k = o.skeleton; if (!k.boneTexture) k.computeBoneTexture(); k.update(); renderer.initTexture(k.boneTexture); }); }; // the places of all things are worked out once as well, not again for the mirror
+/* three.js files a shadow shader under the number of lights in the picture before. Before the very first one that is none: the rehearsal would build shaders nobody asks for again, and the right ones would follow at the first kill. So the lights are counted once beforehand. */
+let counted = false; const count = () => { counted = true; scene.traverse = () => {}; try { renderer.compile(scene, camera); } finally { delete scene.traverse; } };
 function draw(two) { // two: also the player's own hands and rifle, on top
+  if (renderer.getContext().isContextLost()) return; if (!counted) count(); follow(camera.position.x - Math.sin(camera.rotation.y) * 12, camera.position.z - Math.cos(camera.rotation.y) * 12); bones(scene); if (two) bones(vmScene);
   const t = performance.now() / 1000 % 3600, C = W.LOOK[shown] && W.LOOK[shown].cloud; U.time.value = t; if (C && Q) U.cloud.value.set(t * C[0], t * C[1], C[2], 0); else U.cloud.value.z = 0; mirror();
-  renderer.clear(); U.fix.value.set(0, 0, 0, 0); lens(camera.fov); follow(camera.position.x - Math.sin(camera.rotation.y) * 12, camera.position.z - Math.cos(camera.rotation.y) * 12); renderer.render(scene, camera);
+  wipe(); U.fix.value.set(0, 0, 0, 0); lens(camera.fov); const mine = !!own && own.g.visible; if (mine) own.g.visible = false; ownNow = mine; renderer.render(scene, camera); ownNow = false; if (mine) own.g.visible = true;
   if (two) { renderer.clearDepth(); U.fix.value.set(camera.position.x, camera.position.y - .2, camera.position.z, two); renderer.render(vmScene, vmCam); U.fix.value.set(0, 0, 0, 0); }
-  finish();
+  finish(); scene.matrixWorldAutoUpdate = vmScene.matrixWorldAutoUpdate = true;
 }
-if (window.POST) POST.init(renderer, PHONE); const finish = (id = shown, eye = camera) => { if (window.POST) POST.run(id, eye, dir, sun.color); }; // glow, rays, colours: post.js
+if (window.POST) POST.init(renderer, PHONE, page); const finish = (id = shown, eye = camera) => { shot++; settle(buf); POST.run(id, eye, dir, sun.color, false, buf.pic); renderer.setRenderTarget(null); }; // glow, rays, colours, and onto the page: post.js
 addEventListener('resize', resize); lv = nearest(Math.min(cap, 1.5)); resize();
-return { renderer, scene, camera, vmScene, vmCam, PHONE, sun, follow, resize, views, lens, setup, pace, beat, hush, calm, prepare, dress, studio, draw, finish, mirror, setOwn, get own() { return own; }, get Q() { return Q; }, get fps() { return fps; }, get hand() { return hand; }, get ratio() { return LV[lv]; }, get shown() { return shown; }, set idle(f) { idle = f; }, set more(f) { more = f; }, set gear(f) { gear = f; }, get idle() { return idle; }, arm, set onReady(f) { onReady = f; }, ready: id => !!(jobs[id] && jobs[id].ok), jobs };
+return { renderer, scene, camera, vmScene, vmCam, PHONE, sun, follow, resize, views, lens, setup, pace, beat, hush, calm, prepare, dress, studio, draw, finish, wipe, mirror, setOwn, get buf() { return buf; }, get own() { return own; }, get Q() { return Q; }, get fps() { return fps; }, get hand() { return hand; }, get ratio() { return LV[lv]; }, get shown() { return shown; }, set idle(f) { idle = f; }, set more(f) { more = f; }, set gear(f) { gear = f; }, get idle() { return idle; }, arm, set onReady(f) { onReady = f; }, ready: id => !!(jobs[id] && jobs[id].ok), jobs };
 })();

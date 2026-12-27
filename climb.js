@@ -9,7 +9,7 @@ function view(cam) {
   const thing = new T.Mesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ colorWrite: false })); thing.renderOrder = -5; thing.matrixAutoUpdate = false; thing.frustumCulled = false; root.add(thing);
   const m = new M4(), n = new M4(), p = new V3(), q = new Qn(), p0 = new V3(), q0 = new Qn(), l = new V3(), d = new V3(), u = new V3(), f = HANDS.blank(), turn = new Qn(), lens = new V3();
   const face = (l, d, o) => { l.normalize(); d.addScaledVector(l, -d.dot(l)).normalize(); return o.setFromRotationMatrix(n.makeBasis(l, d, u.crossVectors(l, d))); }; // thumb side along l, fingers along d
-  V.set = agent => { const ok = HANDS.ready(agent) && window.PEOPLE && PEOPLE.ready(agent), key = agent + ok; if (key === V.key) return; V.key = key; for (const s in V.arms) root.remove(V.arms[s].root); V.arms = {}; if (ok) for (const s of 'RL') { const A = V.arms[s] = HANDS.make(agent, s); root.add(A.root); } };
+  V.set = agent => { const ok = HANDS.ready(agent) && window.PEOPLE && PEOPLE.ready(agent), key = agent + ok; if (key === V.key) return; V.key = key; for (const s in V.arms) { root.remove(V.arms[s].root); HANDS.free(V.arms[s].root); } V.arms = {}; if (ok) for (const s of 'RL') { const A = V.arms[s] = HANDS.make(agent, s); root.add(A.root); } };
   /* c: the climb of walk.js, or null; eye: the camera of the world */
   V.step = (c, eye) => {
     root.visible = !!(c && c.hang && V.arms.R); if (!root.visible) return; const k = c.t / c.T, s = Math.tan(cam.fov * Math.PI / 360) / Math.tan(eye.fov * Math.PI / 360); eye.updateMatrixWorld(); m.makeScale(s, s, 1).multiply(eye.matrixWorldInverse); lens.set(s, s, 1);

@@ -4,7 +4,7 @@
 window.PEOPLE = (() => {
 const T = window.THREE, lib = {}, wait = {};
 const IDS = ['tovan', 'bacho', 'luctruc', 'halien', 'macngu'];
-const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+const bytes = PICS.bytes;
 const arr = (s, A) => new A(bytes(s).buffer);
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -13,7 +13,7 @@ function quats(b64, n) { const a = arr(b64, Int16Array), f = new Float32Array(a.
 function load(id) {
   if (wait[id]) return wait[id];
   return wait[id] = (async () => {
-    const [d, map, nor, hair] = await Promise.all([fetch(`people/${id}.json`).then(r => { if (!r.ok) throw new Error('people ' + id); return r.json(); }), image(`people/${id}.webp`, true), image(`people/${id}_n.webp`), image(`people/${id}_h.webp`, true)]);
+    const [d, map, nor, hair] = await Promise.all([PICS.json(`people/${id}.json`), image(`people/${id}.webp`, true), image(`people/${id}_n.webp`), image(`people/${id}_h.webp`, true)]);
     await tick();
     const n = d.n, q = arr(d.pos, Uint16Array), pos = new Float32Array(n * 3), uq = arr(d.uv, Uint16Array), uv = new Float32Array(n * 2), g = new T.BufferGeometry();
     for (let i = 0; i < n * 3; i++) pos[i] = d.lo[i % 3] + q[i] / 65535 * (d.hi[i % 3] - d.lo[i % 3]);
@@ -36,7 +36,7 @@ function flesh(s) {
     .replace('#include <normal_fragment_maps>', '{ vec2 k = pN.xy * 2. - 1.; k *= mix(1.7, 1.05, skinK); normal = perturbNormal2Arb(-vViewPosition, normal, vec3(k, sqrt(max(.04, 1. - dot(k, k)))), faceDirection); }')
     .replace('#include <aomap_fragment>', `{ float nv = saturate(dot(normal, geometry.viewDir)), f = pow(1. - nv, 3.); reflectedLight.indirectDiffuse *= 1. + f * mix(1.1, .35, skinK);
 #if NUM_DIR_LIGHTS > 0
-  float nl = dot(normal, directionalLights[0].direction), lt = on > .5 ? wSun(wAt(vViewPosition)) : 1.; vec3 w = vec3(.40, .15, .07) * skinK, thr = max((nl + w) / (1. + w), 0.) - max(nl, 0.); reflectedLight.directDiffuse += directionalLights[0].color * BRDF_Lambert(material.diffuseColor) * lt * (thr * .55 + f * .10 * max(nl + .35, 0.) * (1. - skinK));
+  float nl = dot(normal, directionalLights[0].direction), lt = vGr.w; vec3 w = vec3(.40, .15, .07) * skinK, thr = max((nl + w) / (1. + w), 0.) - max(nl, 0.); reflectedLight.directDiffuse += directionalLights[0].color * BRDF_Lambert(material.diffuseColor) * lt * (thr * .55 + f * .10 * max(nl + .35, 0.) * (1. - skinK));
 #endif
 }`);
 }

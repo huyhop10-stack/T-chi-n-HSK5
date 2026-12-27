@@ -567,7 +567,7 @@ float k = vf > 0. ? 1. : .55; vec3 c = mix(c0, c1, clamp(hot + s * .15, 0., 1.))
 }
 
 /* ======================== Tiêu Chuẩn: clean light. The prey dissolves upwards in teal hexagons. For the last one three rings lock on, one after the other, a line of light finds it from the sky, and the strike comes down ======================== */
-{ const TL = [.16, .90, .74], TD = [.06, .52, .46], W1 = [.90, 1, .97], GD = [1, .82, .40], C = [TL, W1, TL, [.40, 1, .86]], a = new V3(), b = new V3(), e_ = new T.Euler(), qa = new Qn(), qb = new Qn();
+{ const TL = [.16, .90, .74], W1 = [.90, 1, .97], GD = [1, .82, .40], C = [TL, W1, TL, [.40, 1, .86]], a = new V3(), b = new V3(), e_ = new T.Euler(), qa = new Qn(), qb = new Qn();
   const RING = `float ch = map(rot(p, time * .10 * w.x)), fr = smoothstep(k * 1.12, k * 1.12 - .12, r), ed = exp(-pow((r - k * 1.05) / .03, 2.)) * smoothstep(1.2, .8, k); vec3 c = mix(c0, c1, smoothstep(.2, .9, r)); o = vec4(c * ch * fr * (.80 + w.y) + c1 * ed * .8 + c0 * exp(-r * r * 4.) * fr * (.10 + .2 * w.y), max(ch * fr * .5, smoothstep(1., .5, r) * .34 * fr));`;
   const HEX = `vec2 q = p * 11., s = vec2(1., 1.7320508), h1 = mod(q, s) - s * .5, h2 = mod(q - s * .5, s) - s * .5, g = dot(h1, h1) < dot(h2, h2) ? h1 : h2, id = q - g; float d = .5 - max(abs(g.x), dot(abs(g), normalize(s))), l = smoothstep(.055, .015, d), R = length(id) / 11., v = hh(vec3(id, 1.)), wv = exp(-pow((R - k) / .10, 2.)), on = step(.72, v + .5 * wv) * smoothstep(1., .3, R); float pu = .5 + .5 * sin(time * 3. + v * 20.); vec3 c = c0 * l * (.35 + 1.6 * wv) * smoothstep(k + .06, k - .10, R) + c0 * on * smoothstep(.04, .10, d) * (.10 + .20 * pu + .8 * wv) * step(R, k); o = vec4(c * smoothstep(1., .75, r), (l * .3 + on * .2) * step(R, k) * smoothstep(1., .75, r));`;
   const TICK = `vec2 A = vec2(-.60, .02), B = vec2(-.16, -.44), D = vec2(.70, .56); float L1 = length(B - A), L2 = length(D - B), T0 = k * (L1 + L2); vec2 d1 = (B - A) / L1, d2 = (D - B) / L2; float s1 = clamp(dot(p - A, d1), 0., min(T0, L1)), s2 = clamp(dot(p - B, d2), 0., max(0., T0 - L1)); float q = length(p - A - d1 * s1); if (T0 > L1) q = min(q, length(p - B - d2 * s2)); float cr = smoothstep(.105, .085, q), ed = smoothstep(.135, .120, q) * smoothstep(.095, .110, q), gl = exp(-q * q * 22.), sc = .82 + .18 * sin(p.y * 60. - time * 9.); vec3 c = mix(c0, c1, .55 + .45 * smoothstep(.06, .0, q)); o = vec4((c * cr * sc + c0 * ed * 1.3 + c0 * gl * .40) * step(.001, k), (cr * .55 + gl * .15) * step(.001, k));`;
@@ -692,8 +692,8 @@ const signs = {}; function sign(id) { if (signs[id]) return signs[id].t; const t
 
 function pic(id, url, raw) { const n = id + ':' + url; if (signs[n]) return signs[n].t; const t = new T.Texture(); if (!raw) t.encoding = T.sRGBEncoding; t.flipY = false; t.anisotropy = 4; const i = new Image(); signs[n] = { t, p: new Promise(r => { i.onload = () => { t.image = fit(i, 1024); t.needsUpdate = true; r(); }; i.onerror = r; i.src = url; }) }; return t; } // any other picture a line needs
 
-function form(id, url, f) { const n = id + ':' + url; if (!signs[n]) signs[n] = { t: {}, p: fetch(url).then(r => r.json()).then(f).catch(() => 0) }; } // a shape a line needs; f puts it to use
-const unpack = (s, A) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new A(u.buffer); };
+function form(id, url, f) { const n = id + ':' + url; if (!signs[n]) signs[n] = { t: {}, p: PICS.json(url).then(f).catch(() => 0) }; } // a shape a line needs; f puts it to use
+const unpack = (s, A) => new A(PICS.bytes(s).buffer);
 
 /* ---------- using them ---------- */
 const own = {}; // what every line has put on the stage

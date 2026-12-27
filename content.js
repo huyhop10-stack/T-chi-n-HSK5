@@ -165,7 +165,6 @@ function buildAgent(L, opts = {}) {
   const belt = mesh(new T.TorusGeometry(.12, .012, 8, 28), st === 'macngu' ? M.acc : M.dark, [0, .045, 0], [Math.PI / 2, 0, 0], [f ? 1.12 : 1.05, .74, 1]); hips.add(belt);
   // torso
   const torso = new T.Group(); torso.position.y = .06; hips.add(torso);
-  const chestW = f ? 1.05 : 1.3;
   torso.add(mesh(prof([[.001, -.03], [.112, -.02], [.108, .08]]), M.suit2, [0, 0, 0], 0, [f ? 1.05 : 1.1, 1, .72])); // waist (inner layer)
   torso.add(mesh(prof(f ? [[.001, .05], [.11, .06], [.118, .14], [.135, .25], [.13, .33], [.125, .4], [.085, .45], [.045, .48], [.001, .48]]
     : [[.001, .05], [.118, .06], [.13, .15], [.155, .27], [.16, .35], [.145, .41], [.09, .46], [.05, .48], [.001, .48]]), M.suit, [0, 0, 0], 0, [f ? 1.12 : 1.22, 1, .7])); // chest/jacket
@@ -394,49 +393,12 @@ const SKINS = [
   { id: 'kim', name: 'Hoàng Kim', line: 'Hoàng gia', body: 0xd4a537, acc: 0xfff2c2, glow: 0x8a5a00, tracer: 0xffe68a, banner: '#ffd45a', tex: 'gold', metal: true,
     kill: { wave: 'sine', notes: [587, 659, 784, 880, 1175], harm: [2.4, 3.9], bell: true, noise: 7000 } },
 ];
-function skinTex(kind) {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  const R = Math.random;
-  if (kind === 'ink') { g.fillStyle = '#f3efe6'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#111'; g.lineCap = 'round'; for (let i = 0; i < 9; i++) { g.lineWidth = 4 + R() * 18; g.globalAlpha = .5 + R() * .5; g.beginPath(); g.moveTo(R() * 256, R() * 256); g.bezierCurveTo(R() * 256, R() * 256, R() * 256, R() * 256, R() * 256, R() * 256); g.stroke(); } g.globalAlpha = 1; g.fillStyle = '#b3261e'; g.fillRect(200, 200, 34, 34); }
-  if (kind === 'scale') { g.fillStyle = '#6a0c0c'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 270; y += 22) for (let x = (y / 22 % 2) * 16; x < 270; x += 32) { g.fillStyle = '#9a1a12'; g.beginPath(); g.arc(x, y, 16, 0, Math.PI); g.fill(); g.strokeStyle = '#ffc23a'; g.lineWidth = 2; g.stroke(); } }
-  if (kind === 'nebula') { const gr = g.createLinearGradient(0, 0, 256, 256); gr.addColorStop(0, '#120a3a'); gr.addColorStop(.5, '#4b1f8a'); gr.addColorStop(1, '#0d3a7a'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 8; i++) { const x = R() * 256, y = R() * 256, rg = g.createRadialGradient(x, y, 0, x, y, 60); rg.addColorStop(0, 'rgba(255,120,220,.35)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, 256, 256); } for (let i = 0; i < 160; i++) { g.fillStyle = `rgba(255,255,255,${R()})`; g.fillRect(R() * 256, R() * 256, 1.5, 1.5); } }
-  if (kind === 'jade') { g.fillStyle = '#5cc6a6'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 14; i++) { g.strokeStyle = `rgba(230,255,245,${.2 + R() * .4})`; g.lineWidth = 1 + R() * 3; g.beginPath(); g.moveTo(R() * 256, 0); g.bezierCurveTo(R() * 256, 80, R() * 256, 170, R() * 256, 256); g.stroke(); } }
-  if (kind === 'neon') { g.fillStyle = '#0c0c14'; g.fillRect(0, 0, 256, 256); g.strokeStyle = '#ff2fa8'; g.lineWidth = 3; for (let x = -256; x < 256; x += 32) { g.beginPath(); g.moveTo(x, 256); g.lineTo(x + 256, 0); g.stroke(); } g.strokeStyle = '#2ff3ff'; g.lineWidth = 2; for (let y = 16; y < 256; y += 64) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); } }
-  if (kind === 'gold') { const gr = g.createLinearGradient(0, 0, 256, 0); gr.addColorStop(0, '#a77a1a'); gr.addColorStop(.5, '#ffe08a'); gr.addColorStop(1, '#a77a1a'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256); g.strokeStyle = 'rgba(110,70,0,.5)'; g.lineWidth = 2; for (let i = 0; i < 6; i++) { g.beginPath(); g.arc(128, 128, 20 + i * 22, 0, 7); g.stroke(); } }
-  if (kind === 'bronze') { // verdigris bronze with square-spiral (leiwen) bands
-    g.fillStyle = '#3f8f7a'; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${R() < .5 ? '120,200,170' : '40,60,40'},${R() * .25})`; g.fillRect(R() * 256, R() * 256, 3, 3); }
-    g.strokeStyle = '#c9a14a'; g.lineWidth = 3;
-    for (let row = 0; row < 2; row++) for (let x = 0; x < 256; x += 32) { const y = 40 + row * 140; g.beginPath(); g.moveTo(x + 4, y + 24); g.lineTo(x + 4, y + 4); g.lineTo(x + 26, y + 4); g.lineTo(x + 26, y + 20); g.lineTo(x + 10, y + 20); g.lineTo(x + 10, y + 10); g.lineTo(x + 20, y + 10); g.lineTo(x + 20, y + 15); g.stroke(); }
-    g.fillStyle = 'rgba(201,161,74,.55)'; g.fillRect(0, 30, 256, 3); g.fillRect(0, 70, 256, 3); g.fillRect(0, 170, 256, 3); g.fillRect(0, 210, 256, 3);
-  }
-  if (kind === 'paper') { // folded paper with crease facets and a red seal
-    g.fillStyle = '#f6f3ec'; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(150,140,120,${R() * .12})`; g.beginPath(); g.moveTo(R() * 256, R() * 256); g.lineTo(R() * 256, R() * 256); g.lineTo(R() * 256, R() * 256); g.fill(); }
-    g.strokeStyle = 'rgba(120,110,90,.35)'; g.lineWidth = 1.5; for (let i = 0; i < 10; i++) { g.beginPath(); g.moveTo(R() * 256, 0); g.lineTo(R() * 256, 256); g.stroke(); }
-    g.fillStyle = '#d2352a'; g.fillRect(190, 190, 44, 44); g.fillStyle = '#f6f3ec'; g.font = 'bold 30px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('鹤', 212, 213);
-  }
-  if (kind === 'storm') { // night-blue alloy with branching lightning
-    const gr = g.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, '#0b1226'); gr.addColorStop(1, '#1b2a55'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-    const bolt = (x, y, len, w) => { g.lineWidth = w; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < len; i++) { x += 12 + R() * 14; y += (R() - .5) * 40; g.lineTo(x, y); if (R() < .25 && w > 1) bolt(x, y, 3, w * .5); } g.stroke(); };
-    g.shadowColor = '#58e8ff'; g.shadowBlur = 10; g.strokeStyle = '#8af4ff'; bolt(-10, 70, 12, 3); bolt(-10, 190, 12, 2.5); g.shadowBlur = 0;
-  }
-  if (kind === 'jadefly') { // jade with gold butterfly filigree
-    const gr = g.createRadialGradient(128, 128, 10, 128, 128, 180); gr.addColorStop(0, '#5fd6ad'); gr.addColorStop(1, '#1f8a66'); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
-    for (let i = 0; i < 10; i++) { g.strokeStyle = `rgba(220,255,240,${.15 + R() * .25})`; g.lineWidth = 1 + R() * 2; g.beginPath(); g.moveTo(R() * 256, 0); g.bezierCurveTo(R() * 256, 90, R() * 256, 170, R() * 256, 256); g.stroke(); }
-    g.strokeStyle = '#f2c94c'; g.lineWidth = 2.5;
-    [[70, 80], [190, 180]].forEach(([x, y]) => { [-1, 1].forEach(s => { g.beginPath(); g.ellipse(x + s * 16, y - 8, 16, 11, s * .6, 0, 7); g.stroke(); g.beginPath(); g.ellipse(x + s * 12, y + 12, 10, 8, -s * .5, 0, 7); g.stroke(); }); g.beginPath(); g.moveTo(x, y - 18); g.lineTo(x, y + 20); g.stroke(); });
-  }
-  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.encoding = T.sRGBEncoding; return t;
-}
-const texCache = {};
 let _dot = null;
 function dotTex() { if (_dot) return _dot; const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = 'rgba(40,60,70,.55)'; g.beginPath(); g.arc(32, 32, 32, 0, 7); g.fill(); g.fillStyle = '#ff2a2a'; g.beginPath(); g.arc(32, 32, 5, 0, 7); g.fill(); return (_dot = new T.CanvasTexture(c)); }
 // First-person rifle built from an extruded side profile, skinned.
 function buildGun(skin) {
   const g = new T.Group();
-  const tex = skin.tex ? (texCache[skin.tex] = texCache[skin.tex] || skinTex(skin.tex)) : null;
-  const body = new T.MeshStandardMaterial({ color: tex ? 0xffffff : skin.body, map: tex, roughness: skin.metal ? .25 : skin.glass ? .1 : .5, metalness: skin.metal ? .9 : .2, transparent: !!skin.glass, opacity: skin.glass ? .85 : 1, emissive: skin.glow, emissiveIntensity: skin.tex === 'nebula' || skin.tex === 'neon' ? .25 : .05 });
+  const body = new T.MeshStandardMaterial({ color: skin.body, roughness: skin.metal ? .25 : skin.glass ? .1 : .5, metalness: skin.metal ? .9 : .2, transparent: !!skin.glass, opacity: skin.glass ? .85 : 1, emissive: skin.glow, emissiveIntensity: skin.tex === 'nebula' || skin.tex === 'neon' ? .25 : .05 });
   const acc = new T.MeshStandardMaterial({ color: skin.acc, emissive: skin.glow, emissiveIntensity: .7, roughness: .4 });
   const dark = new T.MeshStandardMaterial({ color: 0x15171b, roughness: .5, metalness: .5 });
   // side profile (x = forward/back along -z, y = up), units meters
@@ -457,66 +419,11 @@ function buildGun(skin) {
   const sight = new T.Mesh(new T.BoxGeometry(.03, .04, .1), dark); sight.position.set(0, .125, -.02); g.add(sight);
   const lens = new T.Mesh(new T.CircleGeometry(.014, 16), new T.MeshBasicMaterial({ map: dotTex(), transparent: true })); lens.position.set(0, .13, .031); g.add(lens);
   const strip = new T.Mesh(new T.BoxGeometry(.054, .012, .34), acc); strip.position.set(0, .04, -.08); g.add(strip);
-  g.userData.body = body; g.userData.acc = acc; g.userData.tex = tex;
-  g.userData.muzzle = new T.Vector3(0, .05, -.7);
-  const st = skin.style, gold = new T.MeshStandardMaterial({ color: skin.acc, metalness: .9, roughness: .25, emissive: skin.glow, emissiveIntensity: .15 });
-  if (st === 'bronze') { // ring bands, flared stock and a bi-disc on the side
-    [-.3, -.4, -.5].forEach(z => { const r = new T.Mesh(new T.TorusGeometry(.022, .007, 6, 16), gold); r.position.set(0, .05, z); g.add(r); });
-    const disc = new T.Mesh(new T.TorusGeometry(.04, .016, 8, 24), gold); disc.position.set(.035, .03, .05); disc.rotation.y = Math.PI / 2; g.add(disc);
-    const fl = new T.Mesh(new T.CylinderGeometry(.06, .035, .05, 4), body); fl.rotation.x = Math.PI / 2; fl.rotation.y = Math.PI / 4; fl.position.set(0, .03, .44); g.add(fl);
-    const crest = new T.Mesh(new T.ConeGeometry(.02, .06, 4), gold); crest.position.set(0, .1, -.3); g.add(crest);
-  }
-  if (st === 'paper') { // folded crane wings on the handguard, faceted look
-    body.flatShading = true; body.needsUpdate = true;
-    [-1, 1].forEach(s => { const w = new T.Mesh(new T.BufferGeometry().setFromPoints([new T.Vector3(0, 0, 0), new T.Vector3(s * .16, .06, .06), new T.Vector3(0, .02, -.2)]), new T.MeshStandardMaterial({ color: 0xf6f3ec, side: T.DoubleSide, flatShading: true })); w.geometry.computeVertexNormals(); w.position.set(s * .03, .05, -.15); g.add(w); });
-    const neck = new T.Mesh(new T.ConeGeometry(.018, .14, 3), new T.MeshStandardMaterial({ color: 0xf6f3ec, flatShading: true })); neck.rotation.x = -Math.PI / 2.4; neck.position.set(0, .12, -.25); g.add(neck);
-    const tip = new T.Mesh(new T.ConeGeometry(.012, .03, 3), acc); tip.rotation.x = -Math.PI / 2; tip.position.set(0, .155, -.32); g.add(tip);
-  }
-  if (st === 'storm') { // jagged fins and glowing coil rings
-    [-1, 1].forEach(s => { const sh = new T.Shape(); [[0, 0], [.1, .02], [.05, .05], [.14, .09], [0, .06]].forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); const fin = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: .006, bevelEnabled: false }), acc); fin.rotation.y = s > 0 ? -Math.PI / 2 : Math.PI / 2; fin.position.set(s * .03, -.02, -.1 + (s > 0 ? 0 : -.14)); g.add(fin); });
-    [-.42, -.48, -.54].forEach(z => { const r = new T.Mesh(new T.TorusGeometry(.028, .006, 6, 18), acc); r.position.set(0, .05, z); g.add(r); });
-  }
-  if (st === 'butterfly') { // gold-rimmed jade wings either side
-    [-1, 1].forEach(s => { [[.09, .06, .02, -.08], [.06, .045, -.03, .02]].forEach(([a, b, y, z]) => { const wg = new T.Mesh(new T.CircleGeometry(1, 24), new T.MeshStandardMaterial({ color: 0x7fe6c2, transparent: true, opacity: .75, side: T.DoubleSide, emissive: 0x2fae86, emissiveIntensity: .4 })); wg.scale.set(a, b, 1); wg.position.set(s * .04, .04 + y, z); wg.rotation.y = s * Math.PI / 2; wg.rotation.x = .4; g.add(wg); const rim = new T.Mesh(new T.TorusGeometry(1, .06, 4, 24), gold); rim.scale.set(a, b, 1); rim.position.copy(wg.position); rim.rotation.copy(wg.rotation); g.add(rim); }); });
-  }
+    g.userData.muzzle = new T.Vector3(0, .05, -.7);
   return g;
 }
 
 
-// Original tactical knife, coloured by the skin line.
-function buildKnife(skin) {
-  const g = new T.Group();
-  const tex = skin.tex ? (texCache[skin.tex] = texCache[skin.tex] || skinTex(skin.tex)) : null;
-  const steel = new T.MeshStandardMaterial({ color: skin.metal ? 0xf0c860 : 0xdfe4ea, metalness: .55, roughness: .28, emissive: skin.glow, emissiveIntensity: .06 });
-  const grip = new T.MeshStandardMaterial({ color: tex ? 0xffffff : skin.body, map: tex, roughness: .55, metalness: .2 });
-  const acc = new T.MeshStandardMaterial({ color: skin.acc, emissive: skin.glow, emissiveIntensity: .8, roughness: .35 });
-  // blade side profile (x forward), extruded thin with bevel for an edge
-  const s = new T.Shape();
-  const PROF = {
-    bronze: [[0, -.02], [.05, -.045], [.2, -.03], [.25, 0], [.2, .03], [.05, .045], [0, .02]], // broad leaf blade like an ancient bronze dagger
-    paper: [[0, -.02], [.09, -.03], [.18, -.012], [.29, 0], [.17, .02], [.1, .035], [0, .022]], // faceted folded blade
-    storm: [[0, -.015], [.06, -.025], [.1, .005], [.15, -.02], [.2, .01], [.28, -.005], [.22, .025], [.16, .005], [.11, .03], [.05, .012], [0, .02]], // zig-zag bolt
-    butterfly: [[0, -.012], [.18, -.014], [.24, 0], [.2, .012], [.1, .02], [0, .016]]
-  };
-  (PROF[skin.style] || [[0, -.018], [.2, -.022], [.27, 0], [.24, .012], [.16, .028], [0, .03], [0, -.018]]).forEach(([x, y], i) => i ? s.lineTo(x, y) : s.moveTo(x, y));
-  const bg = new T.ExtrudeGeometry(s, { depth: .004, bevelEnabled: true, bevelThickness: .003, bevelSize: .004, bevelSegments: 2 });
-  bg.translate(0, 0, -.002); bg.rotateY(Math.PI / 2);
-  const blade = new T.Mesh(bg, steel); blade.position.z = -.05; g.add(blade);
-  const fuller = new T.Mesh(new T.BoxGeometry(.008, .006, .16), acc); fuller.position.set(0, .012, -.14); g.add(fuller);
-  const guard = new T.Mesh(new T.BoxGeometry(.03, .085, .018), acc); guard.position.set(0, .005, -.045); g.add(guard);
-  const handle = new T.Mesh(new T.CylinderGeometry(.017, .019, .12, 12), grip); handle.rotation.x = Math.PI / 2; handle.position.set(0, .003, .02); g.add(handle);
-  for (let i = 0; i < 4; i++) { const r = new T.Mesh(new T.TorusGeometry(.019, .003, 6, 14), acc); r.position.set(0, .003, -.02 + i * .028); g.add(r); }
-  const pommel = new T.Mesh(new T.SphereGeometry(.022, 12, 8), steel); pommel.position.set(0, .003, .085); g.add(pommel);
-  const st = skin.style;
-  if (st === 'bronze') { steel.color.set(0x5aa48c); steel.metalness = .85; steel.roughness = .4; guard.scale.set(1.3, 1.4, 1); const ring = new T.Mesh(new T.TorusGeometry(.03, .008, 6, 18), acc); ring.position.set(0, .003, .11); ring.rotation.y = Math.PI / 2; g.add(ring); }
-  if (st === 'paper') { steel.color.set(0xf6f3ec); steel.metalness = 0; steel.roughness = .9; steel.flatShading = true; const tip = new T.Mesh(new T.ConeGeometry(.012, .04, 3), acc); tip.rotation.x = -Math.PI / 2; tip.position.set(0, .002, -.33); g.add(tip); }
-  if (st === 'storm') { steel.color.set(0x8af4ff); steel.emissive.set(0x1ab8ff); steel.emissiveIntensity = .9; steel.metalness = .2; }
-  if (st === 'butterfly') { steel.color.set(0x7fe6c2); steel.transparent = true; steel.opacity = .85; steel.emissive.set(0x2fae86); steel.emissiveIntensity = .35; steel.metalness = .1; steel.roughness = .1;
-    [-1, 1].forEach(sd => { const h = new T.Mesh(new T.BoxGeometry(.012, .03, .13), acc); h.position.set(sd * .022, .003, .02); g.add(h); }); handle.visible = false; }
-  return g;
-}
-
-/* ================= CLOSE COMBAT ================= */
 // hud: on the ammo counter; btn: on the phone's button; c, d: colours of its chip; the shapes are in melee/, the moves in moves.js
 const MELEES = [
   { id: 'dao', name: 'Theo Súng', kind: 'Dao', hud: 'DAO', btn: 'Dao', c: 0x2a2e35, d: 0x2de1c2, desc: 'Mỗi dòng súng đi với một loại vũ khí khác nhau, mỗi món một điệu múa.', isNew: true },
@@ -544,5 +451,5 @@ const SETS = Object.fromEntries([
   ['neon', 'Côn Nghê Hồng', 'Côn neon', 'CÔN NEON', 'Côn', 'Nhiễu Sóng', 'Côn thủy tinh đựng ánh đèn, có chữ 霓虹. Quay thành vòng sáng, giật dây là nhiễu cả màn hình.'],
 ].map(([id, name, kind, hud, btn, dance, desc]) => [id, { id: 's-' + id, line: id, name, kind, hud, btn, dance, desc, d: parseInt(SKINS.find(k => k.id === id).banner.slice(1), 16) }]));
 const RIFLES = {"std": "Thay băng đạn, kéo khóa nòng gọn gàng. Kết liễu: ba vòng khóa mục tiêu rồi cột sáng giáng xuống.", "long": "Rồng nuốt cầu lửa để nạp đạn. Kết liễu: hỏa long cuộn quanh rồi lao xuống.", "loi": "Bắt tia sét vào lòng bàn tay rồi ép vào súng. Kết liễu: lồng sét và thiên lôi.", "ngoc": "Băng mọc thành băng đạn ngay trên tay. Kết liễu: khối băng khổng lồ vỡ vụn.", "tinh": "Một thiên hà nhỏ trên tay biến thành đạn. Kết liễu: hố đen nuốt chửng.", "kim": "Búng đồng tiền vàng hóa thành băng đạn. Kết liễu: phượng hoàng sà xuống.", "hac": "Gấp tờ giấy bốn lần thành băng đạn. Kết liễu: hạc giấy khổng lồ và sao giấy.", "diep": "Hoa sen nở ra kén ngọc làm băng đạn. Kết liễu: bướm ngọc khổng lồ phá kén.", "dong": "Trống đồng làm băng đạn, quay tay cho bốn chữ sáng lên. Kết liễu: chuông lớn úp xuống rồi vỡ tung.", "muc": "Vẽ một vòng mực, mực tụ thành thỏi. Kết liễu: bút khổng lồ viết chữ 永, ấn đỏ giáng xuống.", "neon": "In băng đạn bằng ánh sáng. Kết liễu: phố đêm và chuyến tàu cuối 末班车."}; // what is special about the rifle of each skin line: reload and finisher
-return { AGENTS, MAPS, SKINS, MELEES, SETS, RIFLES, buildAgent, animAgent, buildGun, buildKnife };
+return { AGENTS, MAPS, SKINS, MELEES, SETS, RIFLES, buildAgent, animAgent, buildGun };
 })();

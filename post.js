@@ -1,6 +1,6 @@
 /* The last touch on every picture (v15): light that spills over from lanterns, neon and fire, rays of the low sun, a colour mood for
-   each map, a little sharpening and a darker rim. The finished picture is copied from the screen, worked on in small sizes and drawn
-   back, so nothing else had to change. Switched off with the light graphics setting. */
+   each map, a little sharpening and a darker rim. The finished picture comes from the buffer of stage.js, is worked on in small sizes and painted
+   onto the page. With the light graphics setting it goes there as it is. */
 window.POST = (() => {
 const T = window.THREE, un = v => ({ value: v }), V2 = T.Vector2, V3 = T.Vector3;
 const VS = 'varying vec2 v; void main() { v = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
@@ -31,19 +31,20 @@ const MOOD = {
   sa: { th: .84, white: .16, glow: .45, rays: .50, sat: 1.06, con: .18, vig: .22, sh: [1.02, .99, .985], hi: [1.03, 1.0, .955] },
   '': { th: .72, white: .30, glow: .55, rays: 0, sat: 1.06, con: .14, vig: .28, sh: [.95, .985, 1.05], hi: [1.02, 1.0, .98] },
 };
-let R = null, on = true, w = 0, h = 0, pic = null, sizes = [], rays = [], phone = false; const tri = new T.Mesh(new T.BufferGeometry(), null), sc = new T.Scene(), cam = new T.Camera(), sz = new V2(), zero = new V2(), sp = new V3(), fw = new V3();
+const plain = mat('uniform sampler2D t; void main() { gl_FragColor = vec4(texture2D(t, v).rgb, 1.); }', { t: un(null) });
+let R = null, on = true, w = 0, h = 0, sizes = [], rays = [], phone = false, page = null; const tri = new T.Mesh(new T.BufferGeometry(), null), sc = new T.Scene(), cam = new T.Camera(), sz = new V2(), sp = new V3(), fw = new V3();
 tri.geometry.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); tri.frustumCulled = false; sc.add(tri); sc.matrixAutoUpdate = false;
-function init(renderer, small) { R = renderer; phone = small; }
-function free() { if (pic) pic.dispose(); sizes.concat(rays).forEach(t => t.dispose()); pic = null; sizes = []; rays = []; w = h = 0; }
+function init(renderer, small, toPage) { R = renderer; phone = small; page = toPage; }
+function free() { sizes.concat(rays).forEach(t => t.dispose()); sizes = []; rays = []; w = h = 0; }
 function fit() {
-  R.getDrawingBufferSize(sz); if (sz.x === w && sz.y === h && pic) return; free(); w = sz.x; h = sz.y; pic = new T.FramebufferTexture(w, h, T.RGBAFormat); pic.minFilter = pic.magFilter = T.LinearFilter; pic.generateMipmaps = false;
+  R.getDrawingBufferSize(sz); if (sz.x === w && sz.y === h && sizes.length) return; free(); w = sz.x; h = sz.y;
   const type = R.extensions.has('EXT_color_buffer_float') || R.extensions.has('EXT_color_buffer_half_float') ? T.HalfFloatType : T.UnsignedByteType, rt = (a, b) => new T.WebGLRenderTarget(Math.max(2, a | 0), Math.max(2, b | 0), { type, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter }), k = phone && w > 1400 ? 3 : 2;
   for (let i = 0; i < N; i++) sizes.push(rt(w / (k << i), h / (k << i))); rays = [rt(w / 6, h / 6), rt(w / 6, h / 6)]; last.uniforms.px.value.set(1 / w, 1 / h); last.uniforms.asp.value = sky.uniforms.asp.value = w / h;
 }
-const pass = (m, to) => { tri.material = m; R.setRenderTarget(to); R.render(sc, cam); };
+const pass = (m, to) => { tri.material = m; if (to) R.setRenderTarget(to); else page(); R.render(sc, cam); };
 /* id: the map on show ('' = a studio), eye: the camera, sun: way to the sun, col: its colour */
-function run(id, eye, sun, col, all) { // all: draw every step once, whether it is needed or not, so that the graphics chip knows them
-  if (!on || !R) return; fit(); const M = MOOD[id] || MOOD[''], L = last.uniforms; R.state.activeTexture(R.getContext().TEXTURE0); R.copyFramebufferToTexture(zero, pic); /* three.js copies into whatever hangs on the unit used last: make sure it is ours */ const sm = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false;
+function run(id, eye, sun, col, all, pic) { // all: draw every step once, whether it is needed or not, so that the graphics chip knows them; pic: the picture so far
+  if (!R) return; const sm = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; if (!on || all) { plain.uniforms.t.value = pic; pass(plain, null); if (!on) { R.shadowMap.autoUpdate = sm; return; } } fit(); const M = MOOD[id] || MOOD[''], L = last.uniforms;
   pick.uniforms.t.value = pic; pick.uniforms.px.value.set(1 / w, 1 / h); pick.uniforms.th.value.set(M.th, M.white); pass(pick, sizes[0]);
   for (let i = 1; i < N; i++) { const a = sizes[i - 1]; down.uniforms.t.value = a.texture; down.uniforms.px.value.set(1 / a.width, 1 / a.height); pass(down, sizes[i]); }
   // back up: every size takes the wider glow below it along; two chains of targets are not needed, the sum goes into the next smaller's place

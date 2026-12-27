@@ -3,7 +3,7 @@
 window.FX = (() => {
 const T = window.THREE, V3 = T.Vector3, un = v => ({ value: v }), W = () => window.WORLD, U = { time: un(0) }, rnd = (a, b) => a + Math.random() * (b - a);
 /* What stands or lies in the smoke the camera is in grows as pale as everything else there (MURK in world.js). w = its place in the world; what only lies on the ground (thin) fades away, the ground below it has the colour of the smoke already */
-const fogU = o => W() ? Object.assign(o, { cloud: W().U.cloud, smP: W().U.smP, smC: W().U.smC, smK: W().U.smK, smQ: W().U.smQ, smS: W().U.smS }) : o, fogG = () => W() ? W().SMOG : '', fogE = (w, thin) => W() ? `
+const fogU = o => W() ? Object.assign(o, { cloud: W().U.cloud, tN: W().U.tN, smP: W().U.smP, smC: W().U.smC, smK: W().U.smK, smQ: W().U.smQ, smS: W().U.smS }) : o, fogG = () => W() ? W().SMOG : '', fogE = (w, thin) => W() ? `
   if (smP.w > 0. && length(${w} - smP.xyz) < smP.w) { vec3 mq = ${w} - cameraPosition; float ml = max(.01, length(mq)); ${thin ? 'gl_FragColor.a *= 1. - mist(mq / ml, ml);' : 'gl_FragColor.rgb = murk(gl_FragColor.rgb, mq / ml, ml);'} }` : '';
 const END = '\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n', NOISE = `
 precision mediump sampler3D; uniform sampler3D nz;
@@ -111,6 +111,8 @@ const INK = 0xd9a830; // Mặc Ngữ's smoke and puddle are made of ink: black w
    Each smoke has two parts: the billows, seen from outside, and the room, seen by whoever stands in it (MURK in world.js: thin fog up to a shell at r, everything in it grows pale, nothing beyond it shows).
    Where the camera walks through the dense shell one melts into the other: there both show nothing but smoke. */
 const ball = new T.SphereGeometry(1, 28, 18);
+/* Whoever stands right before a smoke sees nothing but smoke, yet the whole street behind it was painted first: the dearest moment of a match. So the heart of a dense smoke is drawn before everything else, as a plain ball in the middle colour of that smoke:
+   what is behind it need not be painted at all. The billows in front of it let nothing through there. Not while the effects of a kill are on show: some of them shine through smoke. */
 function smoke(col, r) {
   const c = new T.Color(col), ink = col === INK, lit = ink ? new T.Color(.075, .070, .090) : new T.Color(c.r * 1.12 + .05, c.g * .74 + .03, c.b + .04), shd = ink ? new T.Color(.004, .004, .007) : new T.Color(c.r * .40 + .02, c.g * .24 + .015, c.b * .3 + .03);
   const w = W(), make = room => new T.ShaderMaterial({ uniforms: fogU({ nz, time: U.time, R: un(r), C: un(new V3()), fade: un(1), lit: un(lit), shd: un(shd), gold: un(ink ? c : new T.Color(0)), sunDir: w ? w.U.sunDir : un(new V3(0, 1, 0)), seed, ins, own, inky: un(ink ? 1 : 0), room: un(room) }), defines: { STEPS: HQ ? 22 : 13 }, transparent: true, depthWrite: false, side: T.BackSide, extensions: { fragDepth: true },
@@ -144,13 +146,13 @@ void main() { vec3 q = vP - cameraPosition, o = cameraPosition - C; float tv = l
     A = 1. - T; if (A < .004) discard; S = L / A; tf = z / A; A = min(1., A / .95) * (1. - ins * ins); }
 ${w ? '  if (smP.w > 0. && own < .5) S = murk(S, V, tf); // another smoke, seen from inside of this one\n' : ''}
   A *= fade; if (A < .004) discard; float kd = tf / tv; gl_FragDepthEXT = clamp(((vC.z + (vC.x - vC.z) * kd) / max(.0001, vC.y * kd)) * .5 + .5, 0., 1.); gl_FragColor = vec4(S, A);${END}}` });
-  const seed = un(Math.random() * 40), ins = un(0), own = un(0), x = new T.Mesh(ball, make(0)), y = new T.Mesh(ball, make(1)); x.renderOrder = 13; y.renderOrder = 12; x.frustumCulled = y.frustumCulled = false; y.visible = false; x.add(y); x.userData.room = y; return x;
+  const seed = un(Math.random() * 40), ins = un(0), own = un(0), x = new T.Mesh(ball, make(0)), y = new T.Mesh(ball, make(1)); x.renderOrder = 13; y.renderOrder = 12; x.frustumCulled = y.frustumCulled = false; y.visible = false; x.add(y); x.userData.room = y; const h = x.userData.heart = new T.Mesh(ball, new T.MeshBasicMaterial({ color: shd.clone().lerp(lit, .46).multiplyScalar(.82) })); h.scale.setScalar(.78 / 1.3); /* .8 is the most: up to there no ray gets through, tried with 146,000 of them */ h.renderOrder = -20; h.visible = false; x.add(h); return x;
 }
 let in1 = null, in2 = null; // the smoke the camera stands deepest in, and a second one
 function smokeNone() { in1 = in2 = null; const u = W() && W().U; if (u) { u.smP.value.w = u.smQ.value.w = 0; u.smK.value.y = U.time.value; } } // called every frame before the smokes
 function smokeStep(x, cam, pos, r, grow, fade) { // x: mesh from smoke(); called every frame
   const u = x.material.uniforms, y = x.userData.room, v = y.material.uniforms, R = Math.max(.01, r * grow), dy = cam.position.y - pos.y, q = Math.hypot(cam.position.x - pos.x, dy < 0 ? dy * .45 : dy, cam.position.z - pos.z) / R, k = Math.min(1, Math.max(0, (1 - q) / .08)), w = W() ? k * k * (3 - 2 * k) : 0;
-  for (const o of [u, v]) { o.C.value.copy(pos); o.R.value = R; o.fade.value = fade; } u.ins.value = w; u.own.value = 0; x.position.copy(pos); x.scale.setScalar(R * 1.3); x.material.visible = w < 1; y.visible = false; if (!w) return;
+  for (const o of [u, v]) { o.C.value.copy(pos); o.R.value = R; o.fade.value = fade; } u.ins.value = w; u.own.value = 0; x.position.copy(pos); x.scale.setScalar(R * 1.3); x.material.visible = w < 1; y.visible = false; x.userData.heart.visible = !w && fade >= 1 && q < 3 && !(window.VFX && VFX.shows.length); if (!w) return;
   const e = { q, u, y, pos, R, on: fade * (1 - (1 - w) ** 4), light: u.inky.value ? .5 : .94 }; if (!in1 || q < in1.q) { in2 = in1; in1 = e; } else if (!in2 || q < in2.q) in2 = e;
   const M = W().U, tone = (o, c) => { const a = o.u.shd.value, b = o.u.lit.value; c.x = a.r + (b.r - a.r) * .46; c.y = a.g + (b.g - a.g) * .46; c.z = a.b + (b.b - a.b) * .46; };
   in1.u.own.value = 1; in1.y.visible = true; M.smP.value.set(in1.pos.x, in1.pos.y, in1.pos.z, in1.R * 1.12); tone(in1, M.smC.value); M.smK.value.x = in1.on; M.smK.value.z = in2 ? 1 - (1 - in1.light * in2.light) * .8 : in1.light; M.smE.value.copy(cam.position);

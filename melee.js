@@ -2,15 +2,15 @@
    each weapon's own dance (key Y). Only looks: cooldown, reach and hits stay in game.js. */
 window.MELEE = (() => {
 const T = window.THREE, V3 = T.Vector3, Qn = T.Quaternion, lib = {}, jobs = {};
-const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }, arr = (s, A) => new A(bytes(s).buffer);
+const bytes = PICS.bytes, arr = (s, A) => new A(bytes(s).buffer);
 /* the weapons that belong to the rifle lines (v15) are called s-<line>; each is of another kind, and is held, laid out and moved like that kind */
 const LINES = { std: 'gam', long: 'dai', loi: 'bua', ngoc: 'kiem', tinh: 'vong', kim: 'trao', hac: 'quat', diep: 'buom', dong: 'riu', muc: 'gay', neon: 'con' }, kind = id => id.slice(0, 2) === 's-' ? LINES[id.slice(2)] || id : id;
-function picture(id, n, b64) { // the pictures lie in the weapon's own file; later on they are read from there again
-  let first = new Blob([bytes(b64)], { type: 'image/webp' }); const src = async () => { if (first) { const b = first; first = null; return b; } const J = await (await fetch(`melee/${id}.json`)).json(); return new Blob([bytes(J.pic[n])], { type: 'image/webp' }); };
+const again = {}; function picture(id, n, b64) { // the pictures lie in the weapon's own file; later on they are read from there again
+  let first = new Blob([bytes(b64)], { type: 'image/webp' }); const src = async () => { if (first) { const b = first; first = null; return b; } const J = await (again[id] = again[id] || fetch(`melee/${id}.z.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(j => { setTimeout(() => { delete again[id]; }, 6000); return j; }, e => { delete again[id]; throw e; })); /* the three pictures share one reading of the file */ return new Blob([bytes(J.pic[n])], { type: 'image/webp' }); };
   return PICS.texture(src, { srgb: !n, aniso: 8, fit: w => window.WORLD && WORLD.small && w > 1024 ? .5 : 1 });
 }
 function load(id) {
-  return jobs[id] || (jobs[id] = fetch(`melee/${id}.json`).then(r => { if (!r.ok) throw new Error('melee ' + id); return r.json(); }).then(async J => { const [map, nor, orm] = await Promise.all(J.pic.map((p, i) => picture(id, i, p)));
+  return jobs[id] || (jobs[id] = PICS.json(`melee/${id}.json`).then(async J => { const [map, nor, orm] = await Promise.all(J.pic.map((p, i) => picture(id, i, p)));
     const L = { id, J, G: {}, map, nor, orm };
     for (const k in J.parts) { const m = J.parts[k], n = m.n, q = arr(m.pos, Int16Array), p = new Float32Array(n * 3), g = new T.BufferGeometry(); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) p[i * 3 + j] = q[i * 4 + j] * m.k;
       g.setAttribute('position', new T.BufferAttribute(p, 3)); g.setAttribute('normal', new T.BufferAttribute(arr(m.nor, Int8Array), 4, true)); g.setAttribute('uv', new T.BufferAttribute(arr(m.uv, Uint16Array), 2, true)); g.setIndex(new T.BufferAttribute(arr(m.idx, Uint16Array), 1)); g.computeBoundingSphere(); L.G[k] = g; }

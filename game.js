@@ -204,19 +204,6 @@ const SFX = {
   revive() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 1, { type: 'sine', g: .14, delay: i * .1 })); },
   lockIn() { tone(160, .5, { type: 'sawtooth', to: 80, g: .2 }); noise(.4, { type: 'lowpass', f: 1500, g: .3 }); tone(880, .3, { type: 'square', g: .08, delay: .05 }); },
   draw(w) { if (w === 'knife') { noise(.25, { f: 3000, fEnd: 7000, q: 2, g: .12 }); tone(2600, .3, { type: 'sine', to: 3400, g: .05 }); } else { tone(300, .06, { type: 'square', g: .1 }); noise(.08, { f: 1200, q: 2, g: .2, delay: .12 }); tone(900, .04, { type: 'square', g: .08, delay: .22 }); } },
-  flo(c) {
-    if (c === 'draw') noise(.25, { f: 2000, fEnd: 6000, q: 2, g: .12 });
-    if (c === 'bell') bell(523, 0, .09, 1.4);
-    if (c === 'bell2') { bell(392, 0, .08, 1.6); bell(784, .08, .05, 1.2); }
-    if (c === 'fold') { noise(.06, { f: 3500, q: 1.5, g: .16 }); tone(1200, .04, { type: 'square', g: .03 }); }
-    if (c === 'toss') noise(.2, { f: 1500, fEnd: 5000, q: 1, g: .09 });
-    if (c === 'catch') { noise(.05, { f: 1800, q: 2, g: .18 }); pluck(659, 0, .08); }
-    if (c === 'charge') { tone(180, .8, { type: 'sawtooth', to: 900, g: .04 }); noise(.8, { type: 'bandpass', f: 4000, q: 6, g: .06 }); }
-    if (c === 'zap') { tone(1800, .15, { type: 'square', to: 300, g: .06 }); noise(.12, { type: 'highpass', f: 5000, g: .15 }); }
-    if (c === 'jab') noise(.15, { f: 1200, fEnd: 4500, q: 1.5, g: .18 });
-    if (c === 'flap') for (let j = 0; j < 3; j++) noise(.04, { f: 1600, q: 1.5, g: .1, delay: j * .05 });
-    if (c === 'chime') { tone(1568, .6, { g: .06, a: .001 }); tone(2093, .4, { g: .04, delay: .05, a: .001 }); }
-  },
   slash(h) { noise(h ? .35 : .22, { f: 900, fEnd: h ? 5000 : 3500, q: 1.2, g: h ? .45 : .32 }); },
   thud(m) { noise(.09, { f: m === 'wood' ? 240 : 420, q: 1.6, g: .34 }); noise(.05, { f: 1500, q: 1.2, g: .10 }); },
   clink() { tone(3200, .12, { type: 'triangle', g: .12 }); tone(4700, .08, { type: 'sine', g: .06 }); noise(.05, { type: 'highpass', f: 6000, g: .1 }); },
@@ -299,7 +286,7 @@ floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 // The boxes decide where a player can go and what stops a bullet, exactly as before. What is seen is the finished map from world.js; until its files are here the plain boxes are shown.
 function buildMap(def) {
   mapDef = def; const pal = def.pal, size = def.size; HALF = size / 2 - 2;
-  if (mapGroup) scene.remove(mapGroup);
+  if (mapGroup) { scene.remove(mapGroup); mapGroup.children.forEach(o => { if (o.geometry && o.name !== 'world') o.geometry.dispose(); }); }
   mapGroup = new THREE.Group(); scene.add(mapGroup);
   boxes.length = 0; solid.length = 0; floor.scale.set(size, size, 1); floor.updateMatrixWorld(); floor.material.color.set(pal.floor);
   const s = size / 2 - 1, mat = {}; for (const [t, c] of [['w', pal.wall], ['c', pal.crate], ['l', pal.low], ['p', pal.low]]) mat[t] = new THREE.MeshStandardMaterial({ color: c, roughness: .9 });
@@ -313,14 +300,14 @@ function buildMap(def) {
 function dressMap() { worldOn = STAGE.dress(mapDef, mapGroup); WALK.ground = worldOn ? WORLD.land(mapDef.id) : null; mapGroup.children.forEach(m => { if (m.geometry && m.geometry.type === 'BoxGeometry') m.visible = !worldOn; }); floor.visible = !worldOn; }
 const siteMats = {}; // A, B and C painted on the ground, worn by weather and footsteps
 function siteMat(t) {
-  return siteMats[t] = siteMats[t] || new THREE.MeshStandardMaterial({ roughness: .9, transparent: true, depthWrite: false, map: canvasTex(512, 512, (g, w) => {
+  return siteMats[t] = siteMats[t] || new THREE.MeshStandardMaterial({ defines: { STANDARD: '', FINE: 1 }, roughness: .9, transparent: true, depthWrite: false, map: canvasTex(512, 512, (g, w) => {
     g.strokeStyle = g.fillStyle = '#f4f0e6'; g.lineWidth = 15; g.strokeRect(24, 24, w - 48, w - 48); g.lineWidth = 5; g.strokeRect(48, 48, w - 96, w - 96); g.font = '600 300px Oswald,Impact,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, w / 2, w / 2 + 20);
     const r = (a, b) => a + Math.random() * (b - a); g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 2600; i++) { g.globalAlpha = r(.1, .8); g.beginPath(); g.arc(r(0, w), r(0, w), r(.5, 4) * r(.3, 1), 0, 7); g.fill(); } for (let i = 0; i < 60; i++) { g.globalAlpha = r(.05, .35); g.beginPath(); g.ellipse(r(0, w), r(0, w), r(10, 60), r(4, 22), r(0, 3), 0, 7); g.fill(); }
     g.globalAlpha = 1; g.globalCompositeOperation = 'source-in'; g.globalAlpha = .82; g.fillRect(0, 0, w, w); }) });
 }
 
 /* ---------------- the player's own rifle, knife and arms ---------------- */
-let skin = SKINS[0], agent = AGENTS[0]; const VW = GUNS.view(vmCam, ARMS.view(vmCam)), STILL = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0, bx: 0, by: 0, bz: 0 };
+let skin = SKINS[0], agent = AGENTS[0]; const VW = GUNS.view(vmCam, ARMS.view(vmCam));
 /* close combat (v12): the weapon is a choice of its own (S.melee), 'dao' = the one that belongs to the rifle line (HC.SETS, v15): armOf gives the weapon that is really meant. DV shows it in the player's hands with its own
    way of being drawn, cutting, stabbing and dancing (Y); cooldown, reach and points stay as they were. While its files are not here yet, the simple knife of VW steps in. */
 const DV = DANCE.view(vmCam), meleeOf = id => MELEES.find(m => m.id === id) || MELEES[0], armOf = (id, sk) => { const m = meleeOf(id); return m.id === 'dao' ? HC.SETS[sk] || HC.SETS.std : m; }, daoOf = k => Object.assign({ make: () => ARMS.knife(k) }, k); let melee = MELEES[0]; DV.snd = DANCE.sounds({ tone, noise });
@@ -328,14 +315,15 @@ const act3 = { n: 0, k: 0 }, DO = ['cut', 'stab', 'dance']; // what the other de
 const move3 = k => { act3.n++; act3.k = k; return DV.play(DO[k]); };
 let seen = null, seeing = 0, tryGun = null; // tryGun: the rifle skin that is being tried in the armoury
 function buildVM() { skin = SKINS.find(k => k.id === S.skin) || SKINS[0]; agent = AGENTS.find(a => a.id === S.agent) || AGENTS[0]; melee = armOf(S.melee, skin.id); const was = DV.key + VW.key; VW.set(tryGun || skin, agent.id); HOLDS.set(agent.id); if (!seen && !seeing) inHands(DV, melee, agent.id, skin); return DV.key + VW.key !== was; } // seen, seeing: another weapon is (soon) being tried in the armoury
-const inHands = (D, m, a, k) => D.set(MELEE.ready(m.id) || !m.line ? m.id : 'dao', a, daoOf(k)); // until the files of a line's weapon are here, the simple knife stands in
+const inHands = (D, m, a, k) => D.set(MELEE.ready(m.id) ? m.id : 'dao', a, daoOf(k)); // until the files of the weapon are here, the simple knife stands in
 // the files of the chosen hands and weapon (and of the other player's weapon); resolves when they are here, or cannot be had
 const soft = p => Promise.resolve(p).catch(() => {});
 const peerArm = () => ON && ON.peer && armOf(ON.peer.me, (peerSkin() || skin).id);
 function gear() { const a = S.agent, m = armOf(S.melee, S.skin).id, o = (peerArm() || {}).id; return [HANDS.load(a), GUNS.load(S.skin), KILLS.load(S.skin), SHOTS.load(S.skin), BADGE.load(S.skin), MELEE.load(m), o && MELEE.load(o), ...peerGear()].filter(Boolean); }
 const peerGear = () => { const k = ON && ON.peer && SKINS.some(x => x.id === ON.peer.sk) && ON.peer.sk; return k ? [GUNS.own(k) && GUNS.shape(k), KILLS.load(k), SHOTS.load(k)] : []; }; // the other player's rifle, shots and finisher
 let gearAt = 0, armed = true, gearLate = false; // armed: hands and weapon are here, or cannot be had; gearLate: they came during a match, the next pause puts them in the hands
-async function newGear() { const n = ++gearAt; armed = false; await Promise.all([PEOPLE.load(S.agent), ...gear()].map(soft)); if (n !== gearAt) return; if (!STAGE.idle()) { armed = gearLate = true; return; } buildVM(); await soft(STAGE.arm([...VW.parts(), ...DV.parts()], gearTex(), VFX.root.children.slice())); if (n === gearAt) armed = true; const keep = [S.skin, ON && ON.peer && ON.peer.sk, (seen || seeing) && skView]; SHOTS.drop(keep); KILLS.free(keep); if (STAGE.PHONE) { for (const k of SKINS) if (k.id !== S.skin && !(lobbyMode === 'gun' && k.id === skView)) GUNS.drop(k.id); } }
+async function newGear() { const n = ++gearAt; armed = false; await Promise.all([PEOPLE.load(S.agent), ...gear()].map(soft)); if (n !== gearAt) return; if (!STAGE.idle()) { armed = gearLate = true; return; } buildVM(); kits(); await soft(STAGE.arm([...VW.parts(), ...DV.parts()], gearTex(), VFX.root.children.slice())); if (n === gearAt) armed = true; const keep = [S.skin, ON && ON.peer && ON.peer.sk, (seen || seeing) && skView]; SHOTS.drop(keep); KILLS.free(keep); if (STAGE.PHONE) { for (const k of SKINS) if (k.id !== S.skin && !(lobbyMode === 'gun' && k.id === skView)) GUNS.drop(k.id); } }
+const tidy = (...more) => { if (!STAGE.PHONE) return; const use = [armOf(S.melee, S.skin).id, (peerArm() || {}).id, ...more]; for (const id in MELEE.lib) if (!use.includes(id)) MELEE.drop(id); for (const k of SKINS) if (k.id !== S.skin && !(lobbyMode === 'gun' && k.id === skView)) GUNS.drop(k.id); }; // a phone keeps only what is in use
 const gearTex = () => GUNS.textures(S.skin).concat(meleeTex(), KILLS.textures([S.skin, ON && ON.peer && ON.peer.sk])), meleeTex = () => [melee.id, (peerArm() || {}).id].map((id, i, a) => a.indexOf(id) === i && MELEE.lib[id]).filter(Boolean).flatMap(L => [L.map, L.nor, L.orm]);
 
 /* ---------------- people ---------------- */
@@ -360,7 +348,7 @@ const starTex = canvasTex(128, 128, g => { for (const [w, c] of [[13, 'rgba(20,1
 // dizzy: stars turn over the head, the farther away the bigger, and the body sways
 function starry(e, dt) { const k = Math.max(.62, Math.min(1.7, camera.position.distanceTo(e.g.position) * .062)); e.fx.material.rotation += dt * 3.4; e.fx.scale.setScalar(k); e.fx.position.y = 1.92 + k * .42; }
 let enemies = [];
-const bury = g => { scene.remove(g); const b = g.userData.P3; if (b && b.sk) b.sk.dispose(); }; // the bones of a body are a small picture on the chip: without this every round left some behind (three.js makes it anew should the body come back)
+const bury = g => { scene.remove(g); const b = g.userData.P3; if (b && b.sk) b.sk.dispose(); g.traverse(o => { if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); } }); /* the name over the partner's head */ }; // the bones of a body are a small picture on the chip: without this every round left some behind (three.js makes it anew should the body come back)
 const HITBOX = new THREE.BoxGeometry(.8, 1.95, .8), UNSEEN = new THREE.MeshBasicMaterial({ visible: false });
 function clothe(e) { // body, outline seen through walls, the box that is hit, stars over the head
   const g = e.g = buildBody(e.def, true, e.sk);
@@ -450,6 +438,7 @@ function banner(big, sub, cls) {
   const b = $('banner'); b.className = 'hud ' + (cls || ''); $('bBig').textContent = big; $('bSub').textContent = sub;
   void b.offsetWidth; b.classList.add('show');
 }
+$('banner').addEventListener('animationend', e => { if (e.target.id === 'banner') e.target.classList.remove('show'); }); // or it stays above the picture as a sheet nobody sees
 const IC = (p, c = '#2de1c2') => `<svg viewBox="0 0 28 28" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const ICONS = {
   dash: IC('<path d="M3 14h14M11 7l8 7-8 7M22 6v16"/>'), updraft: IC('<path d="M14 24V6M7 12l7-7 7 7M6 22c3-2 5-2 8 0s5 2 8 0"/>'),
@@ -678,52 +667,31 @@ function spawnWall(p, col, az) {
   const b = { x: p.x, z: p.z, hx: sx / 2, hz: sz / 2, y0: 0, top: h, t: 'w', m: 'stone', temp: true }; boxes.push(b); solid.push(m); walls.push({ m, b, g, t: 12 });
 }
 function spawnZone(p, r, dur, col) { const m = FX.zone(r, col); m.position.set(p.x, .04, p.z); scene.add(m); zones.push({ m, r, t: dur }); }
-const dropWall = w => { scene.remove(w.m); boxes.splice(boxes.indexOf(w.b), 1); solid.splice(solid.indexOf(w.m), 1); };
+const dropZone = z => { scene.remove(z.m); z.m.geometry.dispose(); }, dropWall = w => { scene.remove(w.m); w.m.geometry.dispose(); boxes.splice(boxes.indexOf(w.b), 1); solid.splice(solid.indexOf(w.m), 1); };
 function clearFx() {
   later.length = 0;
   endKills();
-  smokes.forEach(s => scene.remove(s.m, s.v)); smokes.length = 0; zones.forEach(z => scene.remove(z.m)); zones.length = 0; walls.forEach(dropWall); walls.length = 0;
+  smokes.forEach(s => scene.remove(s.m, s.v)); smokes.length = 0; zones.forEach(dropZone); zones.length = 0; walls.forEach(dropWall); walls.length = 0;
 }
 function updateFx(dt) {
   for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) later.splice(i, 1)[0].f();
   for (let i = smokes.length - 1; i >= 0; i--) { const s = smokes[i]; s.t -= dt; { const k = Math.min(1, (s.max - s.t) * 2.5); s.m.scale.setScalar(k * (2 - k)); } if (s.t <= -.45) { scene.remove(s.m, s.v); smokes.splice(i, 1); } }
-  for (let i = zones.length - 1; i >= 0; i--) { const z = zones[i], k = z.m.material.uniforms.k; z.t -= dt; k.value = Math.min(1, k.value + dt * 3, z.t * 3); if (z.t <= 0) { scene.remove(z.m); zones.splice(i, 1); } }
+  for (let i = zones.length - 1; i >= 0; i--) { const z = zones[i], k = z.m.material.uniforms.k; z.t -= dt; k.value = Math.min(1, k.value + dt * 3, z.t * 3); if (z.t <= 0) { dropZone(z); zones.splice(i, 1); } }
   for (let i = walls.length - 1; i >= 0; i--) { const w = walls[i]; w.t -= dt; w.g.value = Math.min(1, w.g.value + dt * 5, w.t * 5); if (w.t <= 0) { dropWall(w); walls.splice(i, 1); } }
   if (P.stealth > 0) { P.stealth -= dt; if (P.stealth <= 0) hudAbil(); }
 }
 function attack(heavy) { if (P.swap > .15 || P.climb) return; P.weapon === 'knife' ? knifeAttack(heavy) : (!heavy && fire()); }
 function switchWeapon(w) {
-  if (P.weapon === w || !inHand() || ON && ON.dead) return; P.flo = null;
+  if (P.weapon === w || !inHand() || ON && ON.dead) return;
   P.weapon = w; P.swap = .35; P.reload = 0; hudAll(); if (w !== 'knife') DV.stop(0); SHOTS.stop(gunSnd, .06); if (w === 'gun' ? !gunSound('draw') : !DV.play('draw')) SFX.draw(w);
 }
-/* Knife flourish (Y): an original routine per skin line. pose(p) gives root offsets (x,y,z,rx,ry,rz) and the blade's spin in the hand (bx,by,bz); p runs 0→1. */
-const fease = x => x < .5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2, fbump = (p, a, b) => p <= a || p >= b ? 0 : Math.sin(Math.PI * (p - a) / (b - a)), fseg = (p, a, b) => fease(Math.max(0, Math.min(1, (p - a) / (b - a))));
-const FLOURISH = {
-  // Lễ Đồng: raise the blade upright like a ritual salute, slow quarter turn to show both faces, bow it down.
-  bronze: { dur: 2.6, cues: [[.12, 'draw'], [.42, 'bell'], [.8, 'bell2']], pose: p => { const up = fbump(p, .05, .95); return { x: -.12 * up, y: .1 * up, z: -.04 * up, rx: 1.25 * up - .5 * fbump(p, .72, .92), ry: 0, rz: .3 * up, bx: 0, by: 0, bz: Math.PI * fseg(p, .3, .62) }; } },
-  // Gấp Hạc: three crisp folds — the blade snaps over its spine three times, then a light toss and catch.
-  paper: { dur: 2.2, cues: [[.12, 'fold'], [.27, 'fold'], [.42, 'fold'], [.62, 'toss'], [.82, 'catch']], pose: p => { const f = fseg(p, .08, .16) + fseg(p, .23, .31) + fseg(p, .38, .46); const up = fbump(p, .58, .84); return { x: -.06 * fbump(p, .05, .5), y: .05 * fbump(p, .05, .5) + .14 * up, z: 0, rx: .4 * fbump(p, .05, .5), ry: .3 * fbump(p, .05, .5), rz: 0, bx: 0, by: 0, bz: Math.PI * f + Math.PI * 2 * fseg(p, .58, .84) }; } },
-  // Lôi Chuyển: charge with a crackling tremble, a full spin around the grip, then a quick forward jab.
-  storm: { dur: 2.1, cues: [[.05, 'charge'], [.42, 'zap'], [.78, 'jab']], pose: p => { const ch = fbump(p, 0, .4), tr = ch * Math.sin(p * 160) * .012; return { x: -.08 * ch + tr, y: .04 * ch + tr, z: -.18 * fbump(p, .72, .9), rx: .2 * ch - .3 * fbump(p, .72, .9), ry: .5 * ch, rz: 0, bx: Math.PI * 2 * fseg(p, .38, .66), by: 0, bz: 0 }; } },
-  // Điệp Vũ: two end-over-end flips like wingbeats, then a fanning wrist roll that settles back.
-  butterfly: { dur: 2.4, cues: [[.1, 'flap'], [.3, 'flap'], [.55, 'chime'], [.8, 'chime']], pose: p => { const s = fbump(p, .05, .9); return { x: -.1 * s, y: .06 * s, z: 0, rx: .3 * s, ry: .2 * s, rz: -.8 * fbump(p, .5, .9), bx: Math.PI * 2 * fseg(p, .06, .22) + Math.PI * 2 * fseg(p, .26, .42), by: .6 * Math.sin(p * 18) * fbump(p, .5, .9), bz: 0 }; } },
-  basic: { dur: 1.6, cues: [[.3, 'draw']], pose: p => { const s = fbump(p, .05, .95); return { x: -.1 * s, y: .05 * s, z: 0, rx: .5 * s, ry: .6 * s, rz: 0, bx: 0, by: 0, bz: Math.PI * fseg(p, .2, .7) }; } }
-};
+/* Y: the rifle is looked at from all sides, the blade dances */
 function startFlourish() {
   if (!inHand() || P.swap > 0 || ON && ON.dead) return; if (P.weapon === 'gun') { if (P.reload <= 0 && P.ads < .3 && VW.name !== 'inspect' && VW.play && VW.play('inspect')) gunSound('inspect'); return; } // the rifle is looked at from all sides
-  if (P.swing > 0 || P.flo) return;
-  if (DV.ready) { if (DV.name !== 'dance') move3(2); return; }
-  const F = FLOURISH[skin.style] || FLOURISH.basic; P.flo = { t: 0, F, ci: 0 };
-}
-function stepFlourish(dt) {
-  if (!P.flo) return null;
-  const f = P.flo; f.t += dt; const p = f.t / f.F.dur;
-  while (f.ci < f.F.cues.length && p >= f.F.cues[f.ci][0]) SFX.flo(f.F.cues[f.ci++][1]);
-  if (p >= 1) { P.flo = null; return null; }
-  return f.F.pose(p);
+  if (P.swing > 0) return; if (!DV.ready) VW.turn(); else if (DV.name !== 'dance') move3(2);
 }
 function knifeAttack(heavy) {
-  if (P.knifeCD > 0) return; P.flo = null;
+  if (P.knifeCD > 0) return;
   P.knifeCD = heavy ? .9 : .45; P.swing = 1; P.swingHeavy = heavy; if (!move3(heavy ? 1 : 0)) SFX.slash(heavy);
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(P.pitch, P.yaw, 0, 'YXZ'));
   ray.set(camera.position, dir); ray.far = heavy ? 3.2 : 2.6;
@@ -1063,16 +1031,18 @@ function updateEnemies(dt, active) {
 function duelTick(dt) {
       if (duelReady()) { if ($('duel').classList.contains('wait')) { $('duel').classList.remove('wait'); if (duel.q.kind === 'type' && $('pyIn')) { $('pyIn').value = ''; if (!TOUCH) { $('pyIn').readOnly = false; $('pyIn').focus({ preventScroll: true }); } } } /* on a phone the field is never entered: an iPhone would zoom in on it */ if (!duel.locked || ON && ON.mode === 'duel') duel.t -= dt; }
       const r = Math.max(0, duel.t / duel.tmax);
-      const bi = $('barI'); bi.style.width = (r * 100) + '%'; bi.style.background = r < .3 ? 'var(--red)' : 'var(--teal)';
-      $('dTm').textContent = Math.max(0, duel.t).toFixed(1);
+      const bi = $('barI'); put(bi, 'transform', `scaleX(${r.toFixed(3)})`); put(bi, 'background', r < .3 ? 'var(--red)' : 'var(--teal)');
+      put($('dTm'), 'text', Math.max(0, duel.t).toFixed(1));
       if (duel.t < 3 && Math.ceil(duel.t) !== duel.lastTick) { duel.lastTick = Math.ceil(duel.t); SFX.tick(); }
       if (duel.t <= 0 && !duel.locked) timeoutDuel();
 }
 let last = performance.now(), bob = 0, bobA = 0, dip = 0, dipV = 0, lookY = 0, lookP = 0, xhK = null; const scopeEl = $('scope');
 const put = (el, k, v) => { const o = el._put || (el._put = {}); if (o[k] !== v) { o[k] = v; if (k === 'text') el.textContent = v; else el.style[k] = v; } }; // touch the page only when something really changed
-let hudAds = false; function frame(now) {
-  requestAnimationFrame(frame); lieDown();
-  const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; if (crumb.step) crumb.step(raw);
+const work = { ms: 0, n: 0, late: 0 }; // for the black box: how long the game itself works on a frame, and how many frames came more than 50 ms late
+function frame(now) { requestAnimationFrame(frame); const a = performance.now(); beat(now); work.ms += performance.now() - a; work.n++; }
+let hudAds = false, still = 0; function beat(now) {
+  lieDown();
+  const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now; if (raw > .066 && raw < 5) work.late++; if (crumb.step) crumb.step(raw);
   gtime += dt;
   if (state === 'menu') { if (lobbyMode) renderLobby(dt); else STAGE.beat(raw); return; } // the menu itself is a still picture
   if (state !== 'end') STAGE.pace(raw);
@@ -1113,9 +1083,8 @@ let hudAds = false; function frame(now) {
   if (hudAds !== P.ads > .5) $('hud').classList.toggle('ads', hudAds = P.ads > .5);
   vmCam.rotation.copy(camera.rotation); { const o = dn ? 0 : Math.round(Math.max(0, Math.min(1, (P.ads - .52) / .22)) * 50) / 50; put(scopeEl, 'opacity', o); put(scopeEl, 'visibility', o ? 'visible' : 'hidden'); } /* a layer as big as the screen costs an iPhone some 25 MB even when nothing is seen of it */ // looking through the scope: the rifle itself is out of the way
   const k = Math.max(dt, .004), yr = angDiff(P.yaw, lookY) / k, pr = (P.pitch - lookP) / k; lookY = P.yaw; lookP = P.pitch;
-  const side = (P.vel.x * Math.cos(P.yaw) - P.vel.z * Math.sin(P.yaw)) / 6.75; if (!paused) VW.step(dt, { gun: P.weapon === 'gun', ads: P.ads, reload: P.reload > 0 ? 1 - P.reload / 1.8 : -1, swap: P.swap / .35, sp: bobA, bob, crouch: P.crouch, lx: yr, ly: pr, side, vy: P.vel.y, hide: dn, bare: DV.ready, swing: P.swing, heavy: P.swingHeavy, flo: stepFlourish(dt) || STILL, dyaw: yr * k, dpitch: pr * k, wall: CLB.near, climb: CLB.g });
+  const side = (P.vel.x * Math.cos(P.yaw) - P.vel.z * Math.sin(P.yaw)) / 6.75; if (!paused) VW.step(dt, { gun: P.weapon === 'gun', ads: P.ads, reload: P.reload > 0 ? 1 - P.reload / 1.8 : -1, swap: P.swap / .35, sp: bobA, bob, crouch: P.crouch, lx: yr, ly: pr, side, vy: P.vel.y, hide: dn, bare: DV.ready, swing: P.swing, heavy: P.swingHeavy, dyaw: yr * k, dpitch: pr * k, wall: CLB.near, climb: CLB.g });
   if (!paused) DV.step(dt, { on: P.weapon === 'knife' && !dn, wall: CLB.near, climb: CLB.g, sp: bobA, bob, lx: yr, ly: pr, side, vy: P.vel.y, crouch: P.crouch, dyaw: yr * k, dpitch: pr * k });
-  if (skin.tex === 'nebula' || skin.tex === 'neon') { const t = ARMS.tex(skin.tex); t.offset.x = gtime * .05 % 1; }
   if (!paused) stepKills(dt); const cine = VFX.camStep(camera, paused ? 0 : dt); // the camera of a finisher leaves the player for a while
   FX.smokeNone(); for (const s of smokes) FX.smokeStep(s.v, camera, s.m.position, s.r, s.m.scale.x, Math.max(0, Math.min(1, (s.t + .45) / .9)));
   if (!paused) { FX.step(dt); VFX.step(dt, camera); BADGE.step(dt); }
@@ -1130,21 +1099,26 @@ let hudAds = false; function frame(now) {
   if (state === 'buy' || state === 'over') { // whatever arrived late: the map, the people, the chosen weapon
     if (!worldOn && STAGE.ready(mapDef.id)) { dressMap(); rehearsal = true; }
     if (freshBodies()) rehearsal = true; selfMake();
-    if (gearLate && P.weapon === 'gun') { gearLate = false; if (buildVM()) rehearsal = true; hudAll(); }
+    if (gearLate && P.weapon === 'gun') { gearLate = false; buildVM(); rehearsal = true; hudAll(); }
   }
-  const vm = worldOn ? WORLD.LOOK[mapDef.id].vm : 1; if (!paused) selfStep(dt, !dn && !cine && state !== 'end' && !(ON && (ON.fall || ON.spec))); if (rehearsal) rehearse(vm); STAGE.draw(cine ? 0 : vm);
+  const vm = worldOn ? WORLD.LOOK[mapDef.id].vm : 1; if (!paused) selfStep(dt, !dn && !cine && state !== 'end' && !(ON && (ON.fall || ON.spec))); if (rehearsal) rehearse(vm);
+  if (TOUCH && paused) { STAGE.hush(.3); if (++still & 1) return; } // nobody plays during a pause: only the leaves move behind its dark sheet, thirty pictures a second will do and the phone cools down
+  STAGE.draw(cine ? 0 : vm);
 }
 /* Every effect is drawn once in the first frame of a match, hidden under the real picture of that same frame.
    Otherwise the first shot, the first smoke and so on would each stutter while the graphics chip gets ready for them. */
-let rehearsal = false, keepBody = null; function rehearse(vm) {
-  rehearsal = false; const f = new THREE.Vector3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), at = (k, y) => P.pos.clone().addScaledVector(f, k).setY(y), cull = [], shown = [], things = [];
-  scene.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; cull.push(o); } }); // the parts of the map behind the player too
-  for (const e of enemies) for (const o of [e.ghost, e.fx]) if (!o.visible) { o.visible = true; shown.push(o); }
+let rehearsal = false, keepBody = null; const keeper = () => { if (keepBody || !PEOPLE.ready(AGENTS[0].id)) return; const g = buildBody(AGENTS[0], true); if (g.userData.P3) { keepBody = new VFX.Body(g); keepBody.g = g; } }; // one body in the clothes of the kill effects stays for good, or their three shaders would be built anew at every kill
+const kits = () => [S.skin, ON && ON.peer && ON.peer.sk].forEach(k => k && KILLS.has(k) && KILLS.kit(k)); // the dragon, the phoenix ... get their parts from the rifle's own file, which may come later than the rest
+function rehearse(vm) {
+  rehearsal = false; keeper(); kits(); const f = new THREE.Vector3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), at = (k, y) => P.pos.clone().addScaledVector(f, k).setY(y), cull = [], shown = [], things = [];
+  scene.traverse(o => { if (o.isMesh && o.frustumCulled) { o.frustumCulled = false; cull.push(o); } }); const none = []; // the parts of the map behind the player too
+  for (const o of enemies.flatMap(e => [e.ghost, e.fx]).concat(ON ? [ON.mine, ON.av] : [])) if (o && !o.visible) { o.visible = true; shown.push(o); } // one's own body, too: it is seen when one is beaten in a duel
   for (const c of [0xffb020, 0xd9a830]) { const s = FX.smoke(c, 1), z = FX.zone(2, c); FX.smokeStep(s, camera, at(5, 1), 1, 1, 1); z.position.copy(at(5, .05)); z.material.uniforms.k.value = .8; things.push(s, z); }
   { const w = new THREE.Mesh(new THREE.BoxGeometry(2, 1, .3)); FX.wall(w, 0xff6f9c, 2, .3, 1).value = 1; w.position.copy(at(5, .6)); things.push(w); }
   scene.add(...things); FX.hit(at(4, 1), UP, 'wall'); FX.hit(at(4, 1), UP, 'body'); FX.print(P.pos.x, 0, P.pos.z, 0, 1, true); FX.streak(at(2, 1), at(6, 1), 0xffffff); FX.muzzle(at(3, 1), f); FX.shell(at(3, 1), UP); FX.step(.002); VW.show(true); DV.show(true); HOLDS.show(true); if (ON) MV.show(true);
   SHOTS.samples(); VFX.show(true); const b = keepBody && enemies.map(e => e.g.userData.P3).find(Boolean), bm = b && b.mesh.material; if (b) b.mesh.material = keepBody.S.mesh.material; // the effects of the rifle skins, and a body in their hands
-  STAGE.draw(vm);
+  for (const s of [scene, vmScene]) s.traverse(o => { const q = o.geometry; if (q && q.isInstancedBufferGeometry && !q.instanceCount) { q.instanceCount = 1; none.push(q); } }); /* shells, splinters, petals: none are there yet, and what is not drawn the chip does not get to know */
+  STAGE.draw(vm); none.forEach(q => { q.instanceCount = 0; });
   if (b) b.mesh.material = bm; VFX.show(false); VW.show(false); DV.show(false); HOLDS.show(false); if (ON) MV.show(false); FX.clear(); FX.step(0); scene.remove(...things); things.forEach(o => { if (o.geometry.type !== 'SphereGeometry') o.geometry.dispose(); }); shown.forEach(o => o.visible = false); cull.forEach(o => o.frustumCulled = true);
 }
 /* ---------------- lobby (agent select & armory) ---------------- */
@@ -1159,7 +1133,7 @@ const spin = { x: 0, y: .5, v: 0, hold: 0, rest: 1 }; let lobbyMode = null, lobb
 function showLobby(mode, key, build) {
   const def = lobbyDef(); lobbyMode = mode; STAGE.setOwn(null); mineKey = ''; lobbyAt = mode === 'agent' && STAGE.ready(def.id) ? STAND[def.id] : null; lobbyKey = key;
   if (lobbyAt && (mapDef !== def || !worldOn)) buildMap(def); if (lobbyObj) lobbyObj.removeFromParent();
-  const ck = mode + key + (mode === 'agent' ? S.skin + PEOPLE.ready(key) + GUNS.has(S.skin) : mode === 'gun' ? GUNS.ready(key) + '' + GUNS.has(key) + !!gunBad[key] + MELEE.ready('s-' + key) : MELEE.ready(key)) + ARMS.ready; lobbyObj = lobbyCache[ck] = lobbyCache[ck] || build(); (lobbyAt ? scene : lobby).add(lobbyObj); lobby.userData.podium.visible = mode === 'agent';
+  const ck = mode + key + (mode === 'agent' ? S.skin + PEOPLE.ready(key) + GUNS.has(S.skin) : mode === 'gun' ? GUNS.ready(key) + '' + GUNS.has(key) + !!gunBad[key] + MELEE.ready('s-' + key) : MELEE.ready(key)) + ARMS.ready; lobbyObj = lobbyCache[ck] = lobbyCache[ck] || build(); { const K = Object.keys(lobbyCache); for (const k of K.slice(0, Math.max(0, K.length - 8))) if (lobbyCache[k] !== lobbyObj) { HANDS.free(lobbyCache[k], !k.startsWith('agent')); delete lobbyCache[k]; } } /* the last eight that were looked at stay ready */ (lobbyAt ? scene : lobby).add(lobbyObj); lobby.userData.podium.visible = mode === 'agent';
   const [x, z, a] = lobbyAt || [0, 0, 0], at = (dx, y, dz) => new THREE.Vector3(x + dx * Math.cos(a) + dz * Math.sin(a), y, z + dz * Math.cos(a) - dx * Math.sin(a));
   if (mode === 'agent') { lobbyObj.position.set(x, 0, z); lobbyCam.position.copy(at(0, 1.25, -5.4)); lobbyCam.lookAt(at(0, .92, 0)); }
   else { lobbyObj.position.set(0, 1, 0); spin.x = 0; lobbyCam.position.set(0, 1.15, -2.1); lobbyCam.lookAt(0, 1, 0); }
@@ -1168,24 +1142,24 @@ function showLobby(mode, key, build) {
 function leaveLobby() { unsee(false); lobbyMode = null; if (lobbyObj) lobbyObj.removeFromParent(); lobbyObj = null; }
 function resizeLobby() { // beside the text on a wide screen, above it on an upright phone
   const w = VIEW.w, h = VIEW.h, up = h > w; lobbyCam.aspect = w / h; lobbyCam.fov = !up ? (h <= 480 && lobbyMode === 'agent' ? 34 : 32) : lobbyMode === 'agent' ? 46 : Math.min(80, 2 * Math.atan(.35 * h / w) * 180 / Math.PI); if (!up || w <= 860) lobbyCam.setViewOffset(w, h, up ? 0 : w * .2, up ? h * (lobbyMode === 'gun' ? .297 : .25) : h <= 480 && lobbyMode === 'agent' ? h * .13 : 0, w, h); /* a low screen: the feet above the row of pictures */ else lobbyCam.clearViewOffset(); lobbyCam.updateProjectionMatrix(); }
-STAGE.views.push(resizeLobby);
+STAGE.views.push(resizeLobby, () => { lobby.environment = STAGE.studio(); }); // the light of the studio is made anew when the graphics chip has lost it
 function renderLobby(dt) {
   if (seen) return renderSeen(dt); if (!lobbyObj) return; const on = WORLD.U.on, was = on.value, ex = renderer.toneMappingExposure;
   if (lobbyMode === 'agent') { lobbyObj.rotation.y = (lobbyAt ? lobbyAt[2] : 0) + Math.sin(gtime * .5) * .45; moveBody(lobbyObj, gtime * 1.2, 0, 0, { dt, aim: 0 }); } else { if (!spin.hold) { spin.y += dt * .6 * Math.min(1, Math.max(0, spin.rest += dt)); spin.y += spin.v * dt; spin.v *= Math.exp(-dt * 3); } lobbyObj.rotation.set(spin.x, spin.y, 0); if (lobbyObj.step) lobbyObj.step(dt); MELEE.clock.value += dt; }
   if (lobbyAt) { FX.step(dt); STAGE.follow(lobbyAt[0], lobbyAt[1]); STAGE.lens(lobbyCam.fov); STAGE.mirror(lobbyCam); } else { on.value = 0; renderer.toneMappingExposure = 1; }
-  renderer.clear(); renderer.render(lobbyAt ? scene : lobby, lobbyCam); on.value = was; renderer.toneMappingExposure = ex; STAGE.finish(lobbyAt ? undefined : '', lobbyCam);
+  STAGE.wipe(); renderer.render(lobbyAt ? scene : lobby, lobbyCam); on.value = was; renderer.toneMappingExposure = ex; STAGE.finish(lobbyAt ? undefined : '', lobbyCam);
 }
 buildVM();
-STAGE.idle = () => state === 'menu' || state === 'end'; STAGE.more = () => { buildVM(); const e = makeEnemy([[0, 0], [0, 0]], 0, AGENTS[0]); scene.remove(e.g); SHOTS.samples(); if (!keepBody && e.g.userData.P3) { const g = buildBody(AGENTS[0], true); keepBody = new VFX.Body(g); keepBody.g = g; } return [[e.g, keepBody && keepBody.g, ...VFX.root.children].filter(Boolean), [VW.gunR, VW.knR, ...VW.parts(), ...DV.parts(), ...HOLDS.parts()]]; }; STAGE.gear = { load: gear, tex: gearTex }; DV.onShake = VW.onShake = k => shake = Math.max(shake, k * .32); KILLS.onShake = k => { if (!VFX.CAM.on) shake = Math.max(shake, k * .10); }; STAGE.onReady = () => { if (state === 'menu' && lobbyMode === 'agent') drawAgentSel(); else if (state === 'menu' && lobbyMode) drawArmory(); };
+STAGE.idle = () => state === 'menu' || state === 'end' || !!ON && ON.phase === 'buy' && mapWait(); /* the last: an online round waits behind the loading sheet until the map is ready, and so do the shaders */ STAGE.more = () => { buildVM(); const e = makeEnemy([[0, 0], [0, 0]], 0, AGENTS[0]); scene.remove(e.g); SHOTS.samples(); keeper(); kits(); return [[e.g, keepBody && keepBody.g, ...VFX.root.children].filter(Boolean), [VW.gunR, VW.knR, ...VW.parts(), ...DV.parts(), ...HOLDS.parts()]]; }; STAGE.gear = { load: gear, tex: gearTex }; DV.onShake = VW.onShake = k => shake = Math.max(shake, k * .32); KILLS.onShake = k => { if (!VFX.CAM.on) shake = Math.max(shake, k * .10); }; STAGE.onReady = () => { if (state === 'menu' && lobbyMode === 'agent') drawAgentSel(); else if (state === 'menu' && lobbyMode) drawArmory(); };
 const gfx = () => STAGE.setup(S.gfx, S.gq, q => { S.gq = q; saveS(); }); S.gfx = ['high', 'low'].includes(S.gfx) ? S.gfx : 'auto'; gfx();
-let wantTO = 0; const want = () => { clearTimeout(wantTO); wantTO = setTimeout(() => STAGE.prepare(lobbyDef().id), 500); }; // load the next match's files while the player is still in the menu
+let wantTO = 0; const want = (ms = 500) => { clearTimeout(wantTO); wantTO = setTimeout(() => STAGE.prepare(lobbyDef().id), ms); }; // load the next match's files while the player is still in the menu
 requestAnimationFrame(frame);
 // start a match when its map is loaded; whoever does not want to wait gets the plain boxes for the first round
 let entering = false;
 async function whenReady(go) {
   if (entering) return; newGear(); const j = STAGE.prepare(nextMap().id), t0 = performance.now(); let skip = false; entering = true;
   if (!j.ok && !j.bad || !armed) await new Promise(r => setTimeout(r, 60)); if (!j.ok && !j.bad || !armed) { $('load').classList.add('on'); $('loadGo').onclick = () => { skip = true; };
-    while ((!j.ok && !j.bad || !armed && performance.now() - t0 < 6000) && !skip && performance.now() - t0 < 25000) { loadBar(j.p); $('loadGo').hidden = performance.now() - t0 < 5000; await new Promise(r => setTimeout(r, 80)); } $('load').classList.remove('on'); }
+    while ((!j.ok && !j.bad || !armed && performance.now() - t0 < 10000) && !skip && performance.now() - t0 < 25000) { loadBar(j.p); $('loadGo').hidden = performance.now() - t0 < 5000; await new Promise(r => setTimeout(r, 80)); } $('load').classList.remove('on'); }
   entering = false; if (!ON) go();
 }
 function loadBar(p) { $('loadI').style.width = p * 100 + '%'; $('loadP').textContent = Math.round(p * 100) + '%'; }
@@ -1225,7 +1199,7 @@ function drawMaps() {
     `<button data-m="rand" class="${S.map === 'rand' ? 'on' : ''}" style="background-image:linear-gradient(90deg,rgba(12,17,22,.94) 30%,rgba(12,17,22,.35)),url(ui/map-rand.webp)"><b>Ngẫu nhiên</b><span>Mỗi trận một bản đồ khác.</span></button>`;
 }
 $('mapList').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.map = b.dataset.m; saveS(); drawMaps(); SFX.click(); want(); };
-drawMaps(); want();
+drawMaps();
 const ROLE_IC = { duel: '<path d="M4 24L22 6M16 6h6v6M4 18l6 6"/>', guard: '<path d="M14 3l10 4v7c0 6-5 10-10 11C9 24 4 20 4 14V7z"/>', ctrl: '<circle cx="10" cy="15" r="6"/><circle cx="18" cy="13" r="7"/>', init: '<circle cx="14" cy="14" r="10"/><path d="M14 14L22 6"/>' };
 const hex = c => '#' + new THREE.Color(c).getHexString();
 function drawAgentSel() {
@@ -1263,13 +1237,13 @@ function drawArmory() {
     : MELEES.map(x => { const own = x.id === 'dao', i = SKINS.findIndex(q => q.id === S.skin); return `<button data-k="${x.id}" class="m ${x.id === meView ? 'sel' : ''}"><span class="chip pic${own ? ' set' : ''}" style="${own ? `background-position:${i % 4 * 100 / 3}% ${(i >> 2) * 50}%` : `background-image:url(ui/m-${x.id}.webp)`}"></span><b>${esc(x.name)}</b><span>${esc(own ? HC.SETS[S.skin].kind : x.kind)}</span>${x.isNew ? '<i>Mới</i>' : ''}${x.id === S.melee ? '<em>Đang dùng</em>' : ''}</button>`; }).join('');
   $('skName').textContent = (gun ? k : m).name.toUpperCase(); $('skName').style.color = gun ? k.banner : hex(m.d); $('skLine').textContent = gun ? `${HC.RIFLES[k.id] || `Dòng ${k.line}`} Cận chiến: ${set.name} (${set.kind.toLowerCase()}).` : own ? `Đi cùng súng ${k.name}. ${m.desc} Điệu múa: ${m.dance}.` : m.desc;
   $('skEquip').textContent = used ? 'ĐANG DÙNG' : 'TRANG BỊ'; $('skHear').hidden = !gun; $('skSee').textContent = gun ? 'XEM THỬ' : 'XEM MÚA'; $('skList').className = 'me';
-  if (gun) { showLobby('gun', k.id, () => { const n = GUNS.stand(k.id), lo = !n && GUNS.has(k.id) && GUNS.low(k.id), wait = !n && GUNS.own(k.id) && !gunBad[k.id]; if (lo) lo.material = waitM; if (wait && !lo) return new THREE.Group(); /* only its dark outline while the real one is on the way */ const r = n || lo || ARMS.rifle(k), g = r ? new THREE.Group().add(r) : HC.buildGun(k); g.rotation.y = Math.PI / 2; g.position.y = .05; if (r) { const b = new THREE.Box3().setFromObject(r), s = Math.min(1.45, 1.06 / (b.max.z - b.min.z)); g.scale.setScalar(s); g.position.x = -(b.max.z + b.min.z) / 2 * s; } else g.scale.setScalar(1.6); const kn = MELEE.stand(set.id), w = new THREE.Group(); w.add(g); if (kn) { kn.scale.setScalar(.48); kn.position.set(0, -.36, 0); w.add(kn); } w.step = dt => { if (n) n.step(dt); if (kn) kn.step(dt); }; return w; });
+  if (gun) { showLobby('gun', k.id, () => { const n = GUNS.stand(k.id), lo = !n && GUNS.has(k.id) && GUNS.low(k.id), wait = !n && GUNS.own(k.id) && !gunBad[k.id]; if (lo) lo.material = waitM; if (wait && !lo) return new THREE.Group(); /* only its dark outline while the real one is on the way */ const r = n || lo || ARMS.rifleLow(k), g = r ? new THREE.Group().add(r) : HC.buildGun(k); g.rotation.y = Math.PI / 2; g.position.y = .05; if (r) { const b = new THREE.Box3().setFromObject(r), s = Math.min(1.45, 1.06 / (b.max.z - b.min.z)); g.scale.setScalar(s); g.position.x = -(b.max.z + b.min.z) / 2 * s; } else g.scale.setScalar(1.6); const kn = MELEE.stand(set.id), w = new THREE.Group(); w.add(g); if (kn) { kn.scale.setScalar(.48); kn.position.set(0, -.36, 0); w.add(kn); } w.step = dt => { if (n) n.step(dt); if (kn) kn.step(dt); }; return w; });
     if (!MELEE.ready(set.id)) MELEE.load(set.id).then(() => lobbyMode === 'gun' && skView === k.id && !seen && drawArmory(), () => {});
     if (GUNS.own(k.id) && !GUNS.ready(k.id)) { const id = k.id, at = () => lobbyMode === 'gun' && skView === id && !seen, tell = t => { if (at()) $('skLvl').textContent = t; }; tell('Đang tải…'); $('arSub').textContent = 'Đang tải súng ' + k.name + '…'; if (!GUNS.has(id)) GUNS.shape(id).then(() => at() && drawArmory(), () => {}); GUNS.load(id).then(() => { tell(''); if (at()) drawArmory(); }, () => { if (!gunBad[id]) { gunBad[id] = true; if (at()) drawArmory(); } tell('Chưa tải được, bấm lại để thử.'); if (at()) $('arSub').textContent = 'Chưa tải được súng này. Bấm lại để thử.'; }); }
     if (STAGE.PHONE) for (const x of SKINS) if (x.id !== S.skin && x.id !== skView) GUNS.drop(x.id); }
   else { showLobby('melee', m.id, () => MELEE.stand(m.id) || new THREE.Group());
     if (!MELEE.ready(m.id)) { const id = m.id, view = meView, at = () => lobbyMode === 'melee' && meView === view; $('skLvl').textContent = 'Đang tải…'; MELEE.load(id).then(() => { if (at()) { $('skLvl').textContent = ''; drawArmory(); } }, () => { if (at()) $('skLvl').textContent = 'Chưa tải được, bấm lại để thử.'; }); } }
-  if (STAGE.PHONE) { const use = [armOf(S.melee, S.skin).id, m.id, set.id, (peerArm() || {}).id]; for (const id in MELEE.lib) if (!use.includes(id)) MELEE.drop(id); } // a phone keeps only what is in use
+  tidy(m.id, set.id);
 }
 ARMS.load().catch(() => {});
 $('arTab').onclick = e => { const b = e.target.closest('button'); if (!b || b.dataset.t === arTab) return; arTab = b.dataset.t; $('skLvl').textContent = ''; SFX.click(); drawArmory(); atChosen(); };
@@ -1279,7 +1253,7 @@ $('skHear').onclick = async () => { audioInit(); const k = SKINS.find(x => x.id 
 $('openArm').classList.toggle('neu', !S.sawGun); $('openArm').onclick = () => { audioInit(); skView = S.skin; meView = S.melee; if (!S.sawGun) arTab = 'gun'; else if (!S.sawMe) arTab = 'melee'; $('menu').classList.remove('on'); $('armory').classList.add('on'); drawArmory(); atChosen(); };
 function reveal(e, s) { let y = e.offsetHeight + 14; for (let x = e; x && x !== s; x = x.offsetParent) y += x.offsetTop; if (y > s.scrollTop + s.clientHeight) s.scrollTop = y - s.clientHeight; } // scrolls s just far enough to show e
 function atChosen() { const b = $('skList').querySelector('.sel'), s = $('skList').closest('.lobRight'); if (!b || !s) return; let y = 0; for (let e = b; e && e !== s; e = e.offsetParent) y += e.offsetTop; s.scrollTop = Math.max(0, y - (s.clientHeight - b.offsetHeight) * .45); }
-$('armBack').onclick = () => { $('armory').classList.remove('on'); $('menu').classList.add('on'); leaveLobby(); };
+$('armBack').onclick = () => { $('armory').classList.remove('on'); $('menu').classList.add('on'); leaveLobby(); tidy(); };
 { const a = $('armory'); let id = null, x = 0, y = 0, t = 0; // turn the weapon by hand
   a.addEventListener('pointerdown', e => { if (seen || id != null || e.target !== $('arDrag')) return; id = e.pointerId; [x, y] = VIEW.xy(e); t = e.timeStamp; spin.hold = 1; spin.v = 0; try { e.target.setPointerCapture(id); } catch (z) {} });
   a.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const [cx, cy] = VIEW.xy(e), dx = (cx - x) * .0085; spin.y += dx; spin.x = Math.max(-1.1, Math.min(1.1, spin.x - (cy - y) * .006)); spin.v = Math.max(-9, Math.min(9, dx / Math.max(.008, (e.timeStamp - t) / 1000))) * .6; x = cx; y = cy; t = e.timeStamp; });
@@ -1327,16 +1301,16 @@ function trialStop() { const s = seen; trialEnd(true); SHOTS.stop(s.snd, .06); i
 function renderTrial(dt) {
   const s = seen, on = WORLD.U.on, was = on.value, ex = renderer.toneMappingExposure; trialEye(); if (camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix(); } if (vmCam.fov !== STAGE.hand) { vmCam.fov = STAGE.hand; vmCam.updateProjectionMatrix(); } vmCam.rotation.copy(camera.rotation);
   s.cd -= dt; if (!s.fin && !s.knife && s.rl <= 0 && s.cd <= 0 && !s.q.length && (s.hold || s.left > 0)) { if (!s.hold) s.left--; trialShot(); } for (const q of s.q.slice()) if ((q[0] -= dt) <= 0) { s.q.splice(s.q.indexOf(q), 1); q[1](); } if (s.rl > 0) s.rl = Math.max(0, s.rl - dt); if (s.next && !DV.mv) { DV.play(s.next, .12); s.next = null; } if (s.knife && !s.next && !DV.mv && DV.name !== 'dance') { s.idle = (s.idle || 0) + dt; if (s.idle > 1.6) { s.idle = 0; s.knife = false; trialName(false); DV.stop(0); VW.play('draw', 0); } } else s.idle = 0;
-  VW.step(dt, { gun: !s.knife, ads: 0, reload: s.rl > 0 ? 1 - s.rl / 1.8 : -1, swap: 0, sp: 0, bob: 0, crouch: 0, lx: 0, ly: 0, side: 0, vy: 0, hide: false, bare: true, swing: 0, heavy: false, flo: STILL, dyaw: 0, dpitch: 0, still: true }); DV.step(dt, { on: s.knife });
+  VW.step(dt, { gun: !s.knife, ads: 0, reload: s.rl > 0 ? 1 - s.rl / 1.8 : -1, swap: 0, sp: 0, bob: 0, crouch: 0, lx: 0, ly: 0, side: 0, vy: 0, hide: false, bare: true, swing: 0, heavy: false, dyaw: 0, dpitch: 0, still: true }); DV.step(dt, { on: s.knife });
   if (s.prey) moveBody(s.prey, 0, 0, 0, { dt, aim: 0 }); for (const o of s.out.slice()) { const [g, w] = o; if (g.userData.P3) PEOPLE.pose(g, 0, 0, { dt }); if (!w || w.t >= w.D) { scene.remove(g); if (w) w.body.end(); s.out.splice(s.out.indexOf(o), 1); } } if (!s.prey && !s.out.length && !s.fin) trialPrey(); if (s.fin && (s.fin.t += dt) >= s.fin.D) trialEnd();
   const cine = VFX.camStep(camera, dt); FX.step(dt); VFX.step(dt, camera); BADGE.step(dt); if (seenAt) return STAGE.draw(cine ? 0 : WORLD.LOOK[seenAt.id].vm);
-  on.value = 0; renderer.toneMappingExposure = 1; lobby.userData.podium.visible = false; if (lobbyObj) lobbyObj.visible = false; renderer.clear(); renderer.render(lobby, lobbyCam); if (lobbyObj) lobbyObj.visible = true; renderer.clearDepth(); renderer.render(vmScene, vmCam); on.value = was; renderer.toneMappingExposure = ex; STAGE.finish('');
+  on.value = 0; renderer.toneMappingExposure = 1; lobby.userData.podium.visible = false; if (lobbyObj) lobbyObj.visible = false; STAGE.wipe(); renderer.render(lobby, lobbyCam); if (lobbyObj) lobbyObj.visible = true; renderer.clearDepth(); renderer.render(vmScene, vmCam); on.value = was; renderer.toneMappingExposure = ex; STAGE.finish('');
 }
 function renderSeen(dt) {
   if (seen.gun) return renderTrial(dt);
   VW.root.visible = VW.gunR.visible = VW.knR.visible = false; /* newGear may just have put the equipped rifle back */ if (seen.next && !DV.mv) { DV.play(seen.next, .12); seen.next = null; } const on = WORLD.U.on, was = on.value, ex = renderer.toneMappingExposure, p = seenAt ? seenAt.spawn : [0, 0]; camera.position.set(p[0], 1.6, p[1] - 1.5); camera.rotation.set(0, 0, 0, 'YXZ'); if (camera.fov !== 72) { camera.fov = 72; camera.updateProjectionMatrix(); } if (vmCam.fov !== STAGE.hand) { vmCam.fov = STAGE.hand; vmCam.updateProjectionMatrix(); } vmCam.rotation.copy(camera.rotation);
   DV.step(dt, { on: true }); if (seenAt) { FX.step(dt); STAGE.draw(WORLD.LOOK[seenAt.id].vm); return; }
-  on.value = 0; renderer.toneMappingExposure = 1; lobby.userData.podium.visible = false; if (lobbyObj) lobbyObj.visible = false; renderer.clear(); renderer.render(lobby, lobbyCam); if (lobbyObj) lobbyObj.visible = true; renderer.clearDepth(); renderer.render(vmScene, vmCam); on.value = was; renderer.toneMappingExposure = ex; STAGE.finish('');
+  on.value = 0; renderer.toneMappingExposure = 1; lobby.userData.podium.visible = false; if (lobbyObj) lobbyObj.visible = false; STAGE.wipe(); renderer.render(lobby, lobbyCam); if (lobbyObj) lobbyObj.visible = true; renderer.clearDepth(); renderer.render(vmScene, vmCam); on.value = was; renderer.toneMappingExposure = ex; STAGE.finish('');
 }
 $('skSee').onclick = see; $('arSeeX').onclick = () => { SFX.click(); unsee(); }; $('arSee').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (b && !(seen && seen.gun && b.dataset.m === 'fire' && e.detail)) seePlay(b.dataset.m); });
 $('arSee').addEventListener('pointerdown', e => { const b = e.target.closest('[data-m=fire]'); if (!b || !seen || !seen.gun) return; e.preventDefault(); trialDo('fire'); if (seen.gun) { seen.hold = true; seen.left = 0; } }); for (const t of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(t, () => { if (seen && seen.gun) seen.hold = false; });
@@ -1443,7 +1417,7 @@ const BBOX = (() => {
   crumb = w => { me.c.push([Math.round((Date.now() - now) / 100) / 10, w]); if (me.c.length > 60) me.c.splice(0, me.c.length - 60); put(); };
   setInterval(put, 1500); addEventListener('beforeunload', () => { me.bu = 1; }); addEventListener('pagehide', () => { me.open = false; put(); }); addEventListener('pageshow', () => { me.open = true; me.bu = 0; }); document.addEventListener('visibilitychange', () => crumb(document.hidden ? 'hid' : 'vis'));
   addEventListener('error', e => crumb('err ' + String(e.message || '').slice(0, 70))); addEventListener('unhandledrejection', e => crumb('rej ' + String(e.reason && e.reason.message || e.reason || '').slice(0, 70)));
-  const gl = $('c'); gl.addEventListener('webglcontextlost', () => crumb('gl lost')); gl.addEventListener('webglcontextrestored', () => crumb('gl back')); let w0 = 0, s0 = 0, x0 = 0, q0 = 0; setInterval(() => { const [w, s, x, q] = Net.ev; if (state !== 'menu' && !document.hidden) crumb('fps ' + Math.round(STAGE.fps) + (ON ? ' w' + (w - w0) + ' s' + (s - s0) + (x > x0 ? ' x' + (x - x0) + ' ' + Net.dberr : '') + (q > q0 ? ' a' + (q - q0) : '') : '')); w0 = w; s0 = s; x0 = x; q0 = q; }, 12000);
+  const gl = $('c'); gl.addEventListener('webglcontextlost', () => crumb('gl lost')); gl.addEventListener('webglcontextrestored', () => crumb('gl back')); let w0 = 0, s0 = 0, x0 = 0, q0 = 0; setInterval(() => { const [w, s, x, q] = Net.ev; if (state !== 'menu' && !document.hidden) crumb('fps ' + Math.round(STAGE.fps) + ' j' + (work.ms / (work.n || 1)).toFixed(1) + (work.late ? ' l' + work.late : '') + (ON ? ' w' + (w - w0) + ' s' + (s - s0) + (x > x0 ? ' x' + (x - x0) + ' ' + Net.dberr : '') + (q > q0 ? ' a' + (q - q0) : '') : '')); w0 = w; s0 = s; x0 = x; q0 = q; work.ms = work.n = work.late = 0; }, 12000);
   let px = 0, was = '', slow = 0, d0 = 0, t0 = 0, k = 0; const look = () => { if (TOUCH) crumb('look ' + Math.round(FG.n.turn - t0) + '/' + (FG.n.down - d0) + ' ' + FG.n.lost + ' ' + FG.n.steal); t0 = FG.n.turn; d0 = FG.n.down; }; // points turned / fingers put down in this round, fingers whose end was never told, looks taken over by a newer finger
   crumb.step = raw => {
     if (state !== was) { const w0 = was; was = state; if (state === 'over' || state === 'dead') look(); if (state === 'buy') { const i = renderer.info; crumb('r' + (M ? M.round : 0) + ' t' + i.memory.textures + ' g' + i.memory.geometries + ' p' + i.programs.length); } else crumb(state + (state === 'duel' && duel ? ' ' + duel.q.kind : '')); if (state === 'end' || state === 'menu' && w0 && w0 !== 'end') Net.log(Object.assign(about(), { id: 'm' + ++k, end: state, lived: Math.round((Date.now() - now) / 1000), again: me.n, c: said(me.c) })); }
@@ -1729,7 +1703,7 @@ function openPick() {
 const AWAY = 90000; let backT = 0;
 setInterval(() => { if (ON && Net.code && ON.r && ON.g && M && ['buy', 'play', 'over'].includes(ON.phase)) store.set('back', { t: Date.now(), rm: Net.code, host: ON.host, cid: Net.myPeer(), g: ON.g, M: { kills: M.kills, deaths: M.deaths, right: M.right, wrong: M.wrong, missed: M.missed, late: M.late, ambush: M.ambush }, ult: AB.ult }); }, 1000); // never without a room code: a page that is being closed has left the room already, and its last note would let nobody back in
 const notice = t => { $('noteT').textContent = t; $('note').classList.add('on'); }; $('noteX').onclick = () => { $('note').classList.remove('on'); SFX.click(); };
-const forget = () => { store.set('back', null); clearInterval(backT); backT = 0; $('backTip').classList.remove('on'); };
+const forget = () => { if ($('backTip').classList.contains('on')) want(); store.set('back', null); clearInterval(backT); backT = 0; $('backTip').classList.remove('on'); };
 function comeBack() {
   const B = store.get('back', null), map = B && B.g && MAPS.find(m => m.id === B.g.map); if (!map || Date.now() - B.t > 120000 || B.g.ph === 'end') return; const t0 = performance.now(); STAGE.prepare(map.id); $('backTip').classList.add('on');
   const here = () => W.length && Net.status === 'on' && Net.inRoom(B.rm).some(p => !!p.host !== B.host), draw = () => { const h = !!here(); if ($('backGo').hidden === h) { $('backGo').hidden = !h; $('backT').textContent = h ? 'Người chơi cùng đang chờ bạn. Chạm VÀO TIẾP để chơi tiếp với tỉ số cũ.' : 'Đang tìm lại người chơi cùng để vào tiếp trận vừa rồi…'; } };
@@ -1745,7 +1719,7 @@ function soloBack() {
   $('backT').textContent = `Trận một mình ở ${map.name}: vòng ${o.n}, tỉ số ${o.M.us} : ${o.M.them}. Chơi tiếp từ đầu vòng này?`; $('backGo').textContent = 'CHƠI TIẾP'; $('backGo').hidden = false; $('backTip').classList.add('on');
   $('backGo').onclick = () => { audioInit(); fullScreen(); if (!W.length || ON) return; $('backTip').classList.remove('on'); S.agent = o.ag; fixMap = map; SFX.lockIn(); whenReady(() => { $('menu').classList.remove('on'); $('hud').style.display = 'block'; lockPointer(); newMatch(o); showPause(false); setTimeout(() => { if (!locked() && state !== 'menu') showPause(true); }, 400); }); };
 }
-$('backX').onclick = () => { forget(); store.set('solo', null); SFX.click(); }; setTimeout(() => { comeBack(); if (!$('backTip').classList.contains('on')) soloBack(); }, 60);
+$('backX').onclick = () => { forget(); store.set('solo', null); SFX.click(); }; setTimeout(() => { const on = () => $('backTip').classList.contains('on'); comeBack(); if (!on()) soloBack(); if (!on()) want(0); }, 60); // whoever comes back into a match gets the map of that match and no other one
 async function netLeave(msg) {
   forget(); if (!ON) return; const ran = !!ON.phase; if (ON.av) bury(ON.av); if (ON.mine) bury(ON.mine); mvSet(null); ON = null; watch(); document.title = 'Từ Chiến HSK5 Online'; Net.advertise(null, myName()); Net.set({ bye: 1, k: Math.round(performance.now()) }); { const code = Net.code; setTimeout(() => { if (!ON && Net.code === code) Net.leave(); }, 1500); } $('mateTag').className = 'hud'; $('mateTag').textContent = $('asMate').textContent = '';
   clearFx(); duel = null; enemies.forEach(e => bury(e.g)); enemies = []; state = 'menu'; leaveLobby(); document.exitPointerLock && document.exitPointerLock();

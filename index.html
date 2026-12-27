@@ -7,6 +7,7 @@
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" type="image/png" href="icon-192.png">
 <title>Từ Chiến HSK5 Online</title>
 <meta name="description" content="Game bắn súng chiến thuật để ôn từ vựng HSK5: mỗi lần đấu súng là một câu hỏi tiếng Trung. Chơi một mình hoặc hai người ở xa nhau.">
+<link rel="preload" href="words.json" as="fetch" crossorigin="anonymous">
 <link href="fonts/fonts.css" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--red:#ff5a36;--teal:#2de1c2;--ink:#f3efe6;--dim:#9aa3ad;--bg:#0f1419;--panel:rgba(12,16,22,.82)}
@@ -104,7 +105,7 @@ input[type=range]{accent-color:var(--red);width:180px}
 #duel .hd{display:flex;justify-content:space-between;align-items:baseline}
 #duel .ty{font-size:34px;color:var(--red)}#duel .ty.amb{color:var(--teal)}
 #duel .tm{font-size:40px}
-#bar{height:6px;background:#ffffff1a;margin:6px 0 14px}#bar i{display:block;height:100%;background:var(--teal);width:100%}
+#bar{height:6px;background:#ffffff1a;margin:6px 0 14px}#bar i{display:block;height:100%;background:var(--teal);width:100%;transform-origin:0 50%}
 #qtext{font-size:22px;margin-bottom:4px;color:var(--dim)}
 #qbig{font-size:52px;line-height:1.2;margin-bottom:14px;word-break:break-word}
 #qbig.sent{font-size:28px}
@@ -239,7 +240,7 @@ input[type=color]{width:44px;height:34px;border:0;background:none;padding:0}
 @container (max-width:860px) or (max-height:480px){.lob .lobRight{padding-bottom:calc(84px + var(--sb))}.lobRight>.row:last-child{position:fixed;left:0;right:0;bottom:0;margin:0;gap:8px;flex-wrap:nowrap;background:rgba(13,18,24,.96);padding:9px 20px calc(9px + var(--sb))}.lobRight>.row:last-child .btn{font-size:20px;padding:10px 20px}#armory .lobRight>.row:last-child{padding-left:16px;padding-right:16px}#armory .lobRight>.row:last-child .btn{font-size:17px;padding:10px 6px;letter-spacing:.04em}}
 @container (max-height:480px){#skName{font-size:32px!important}#skLine{min-height:0;font-size:12px}#arTab{margin-bottom:8px}#arTab button{min-height:36px}#skList{margin:8px 0}#skList .pic{height:46px}#skList button.m{padding-top:14px}#arSeeN{font-size:28px}#arSee{padding-top:10px;padding-bottom:10px}}
 @container ((orientation:landscape) and (max-height:480px)){.lobRight>.row:last-child{left:auto;width:min(48cqw,480px)}
-#agentSel .lobRight{padding-top:8px}#asName{font-size:32px!important;line-height:1.15;display:inline-block;margin-right:12px}#asRole{display:inline-flex;font-size:16px;vertical-align:6px;margin:0}#asBio{font-size:13px;line-height:1.35;margin:2px 0 6px}#asAb{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}#asAb .abl{padding:6px 0 0;margin:0;gap:8px;grid-template-columns:30px 22px minmax(0,1fr)}#asAb .abl svg{width:22px;height:22px;flex:none}#asAb .abl b{font-size:15px;line-height:1.2}#asAb .abl div>span{display:block;font-size:12px;line-height:1.3}.tc #asAb .k{display:none}.tc #asAb .abl{grid-template-columns:22px minmax(0,1fr)}}
+#agentSel .lobTop{max-width:25cqw}#agentSel .lobRight{padding-top:8px}#asName{font-size:32px!important;line-height:1.15;display:inline-block;margin-right:12px}#asRole{display:inline-flex;font-size:16px;vertical-align:6px;margin:0}#asBio{font-size:13px;line-height:1.35;margin:2px 0 6px}#asAb{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px}#asAb .abl{padding:6px 0 0;margin:0;gap:8px;grid-template-columns:30px 22px minmax(0,1fr)}#asAb .abl svg{width:22px;height:22px;flex:none}#asAb .abl b{font-size:15px;line-height:1.2}#asAb .abl div>span{display:block;font-size:12px;line-height:1.3}.tc #asAb .k{display:none}.tc #asAb .abl{grid-template-columns:22px minmax(0,1fr)}}
 @container (max-width:860px) or (max-height:480px){#asTiles{gap:6px}#asTiles button{width:62px;padding:5px 2px;font-size:12px;gap:3px}.face{width:46px;height:46px}#pad button{height:35px}.btn{font-size:22px;padding:9px 26px}}
 @container ((orientation:landscape) and (max-width:860px) and (min-height:481px)){#asTiles{bottom:calc(80px + var(--sb));gap:4px;padding:0 6px}#asTiles button{width:56px}}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#6b7580;margin-right:8px;flex:none}.dot.ok{background:var(--teal)}.dot.bad{background:var(--red)}
@@ -251,6 +252,8 @@ input[type=color]{width:44px;height:34px;border:0;background:none;padding:0}
 #mateTag{top:86px;left:50%;transform:translateX(-50%);font-size:13px;padding:2px 10px;background:var(--panel);white-space:nowrap}#mateTag.ok{color:var(--teal)}#mateTag.bad{color:var(--red)}#mateTag:empty{display:none}#lag{top:116px}
 #load{background:rgba(10,14,18,.82);z-index:7;flex-direction:column;gap:14px;text-align:center}#load .lb{width:min(420px,80cqw);height:6px;background:#ffffff1f}#load .lb i{display:block;height:100%;width:0;background:var(--teal);transition:width .2s}#loadP{font-size:44px;color:var(--teal)}
 .tc #duel .box{backdrop-filter:none}
+/* a phone mixes everything that lies over the moving picture anew for every frame. So each part of the display is a small sheet of its own; together they used to be one as big as the screen */
+.tc #touch>*,.tc #mm,.tc #xh,.tc #top,.tc #hp,.tc #abil,.tc #ammo{will-change:transform}
 .tc #menu #keysCard{display:none}#menu .wrap{padding-left:calc(24px + var(--sl));padding-right:calc(24px + var(--sr))}
 /* the lobby on a phone held sideways: everything needed to start fits on the first screen */
 @container (orientation:landscape) and (max-height:480px){#menu .wrap{grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:16px;padding-top:12px;padding-bottom:20px}#menu h1{font-size:36px;line-height:1;white-space:nowrap}#menu h1 span{display:inline;margin-left:.28em}#menu .tag,#menu #art{display:none}#menu .row{margin:7px 0}#menu .btn{font-size:17px;line-height:24px;padding:9px 13px;letter-spacing:.05em}#menu #openArm i{font-size:11px;padding:0 5px;margin-left:7px}#menu #loadMsg.ok{display:none}#menu .btn svg{width:18px;height:18px;margin-right:6px}#menu #play{padding:9px 22px}#menu #loadMsg{font-size:12px}

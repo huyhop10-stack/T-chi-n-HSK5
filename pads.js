@@ -14,7 +14,7 @@ function safe() { let p = $('padSafe'); if (!p) { p = document.createElement('di
 function rect(e) { const r = e.getBoundingClientRect(); if (!VIEW.turned) return { x: r.left, y: r.top, w: r.width, h: r.height }; return VIEW.flipped ? { x: innerHeight - r.bottom, y: r.left, w: r.height, h: r.width } : { x: r.top, y: innerWidth - r.right, w: r.height, h: r.width }; }
 function css(id, L) {
   const [ax, x, ay, y, k] = L, X = ax === 'l' ? `${x}px + var(--sl)` : ax === 'r' ? `100% - ${x}px - var(--sr)` : `50% + ${x}px`, Y = ay === 't' ? `${y}px + var(--st)` : `100% - ${y}px - var(--sb)`, at = `left:calc(${X});top:calc(${Y});right:auto;bottom:auto;`;
-  if (id === 'abil') return at + `transform:translate(-50%,-50%) scale(${k})`; if (id === 'stick') return at + `--k:${k}`; const m = r1(ITEMS[id][1] * k / -2); return at + `--k:${k};margin:${m}px 0 0 ${m}px`;
+  if (id === 'abil') return at + `transform:translate(-50%,-50%) scale(${k});will-change:auto`; /* a layer of its own would be painted at the usual size and then stretched */ if (id === 'stick') return at + `--k:${k}`; const m = r1(ITEMS[id][1] * k / -2); return at + `--k:${k};margin:${m}px 0 0 ${m}px`;
 }
 const good = L => Array.isArray(L) && L.length === 5 && 'lrc'.includes(L[0]) && 'tb'.includes(L[2]) && [L[1], L[3], L[4]].every(Number.isFinite) && L[4] > .4 && L[4] < 2.5;
 /* from a middle in the game's frame to a layout entry, and back */

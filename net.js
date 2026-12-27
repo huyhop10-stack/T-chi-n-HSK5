@@ -6,7 +6,7 @@
 {
 const listeners = new Set(), fire = () => listeners.forEach(f => f());
 const cid = Math.random().toString(36).slice(2, 12), born = performance.now();
-const Net = window.Net = { v: 23, status: 'wait', err: '', dberr: '', lobby: null, room: false, code: '', host: false, rtt: 0, ev: [0, 0, 0, 0], onStatus: f => { listeners.add(f); f(); } };
+const Net = window.Net = { v: 24, status: 'wait', err: '', dberr: '', lobby: null, room: false, code: '', host: false, rtt: 0, ev: [0, 0, 0, 0], onStatus: f => { listeners.add(f); f(); } };
 const say = () => { const s = Net.roomOk || Net.dbOk ? 'on' : Net.roomOk === false && Net.dbOk === false ? 'off' : 'wait'; if (s !== Net.status) { Net.status = s; fire(); } };
 const code = e => (e && e.code) || 'error', now = () => performance.now();
 let mine = { cid, n: 'Người chơi' }, first = null;
@@ -26,7 +26,7 @@ function devRoom(name) { // same-browser stand-in, only when opened from localho
   ch.onmessage = e => { if (!m.has(e.data.id)) setTimeout(post); m.set(e.data.id, { sameTab: false, kind: 'viewer', presence: e.data.p }); };
   return { presence: async p => { me = JSON.parse(JSON.stringify({ ...me, ...p })); for (const k in me) if (me[k] === null) delete me[k]; post(); }, connected: () => true, peers: () => [...m.values()] };
 }
-let roomKeys = {}, roomBusy = 0;
+let roomKeys = {};
 function roomSend() {
   if (!Net.roomOk) return; const p = {}; for (const k in roomKeys) if (!(k in mine)) p[k] = null; roomKeys = Object.assign({}, mine); Object.assign(p, mine);
   Net.lobby.presence(p).catch(e => { Net.err = code(e); });
@@ -74,8 +74,8 @@ setTimeout(async () => {
 // Fast only during a match, and only when the live room is not already reaching the partner.
 setInterval(() => {
   if (!doc || Net.dbOk === false) return; const t = now(), fast = Net.playing && !live(5000).some(o => o.p.rm === Net.code && t - o.room < 1500); if (width < 3 && t - calmAt > 30000) { width++; calmAt = t; }
-  const n = fast ? width : 1, L = lane.slice(0, n).find(x => !x.busy); if (!L || !fast && lane.some(x => x.busy)) return; const { k, t: _, ...rest } = mine, body = JSON.stringify(rest), changed = body !== last, gap = Math.max(fast ? Math.max(90, (Net.rtt || 0) / n * .92) : 700, pause);
-  if (t - lastAt < gap || (!changed && t - lastAt < (Net.room ? 1500 : 5000))) return;
+  const n = fast ? width : 1, L = lane.slice(0, n).find(x => !x.busy); if (!L || !fast && lane.some(x => x.busy)) return; const gap = Math.max(fast ? Math.max(90, (Net.rtt || 0) / n * .92) : 700, pause); if (t - lastAt < gap) return;
+  const { k, t: _, ...rest } = mine, body = JSON.stringify(rest), changed = body !== last; if (!changed && t - lastAt < (Net.room ? 1500 : 5000)) return;
   L.busy = L.used = true; lastAt = t; last = body; Net.ev[0]++;
   L.d.set(Object.assign({}, mine, { t: Date.now() })).then(() => { const d = now() - t; Net.rtt = Math.round(Net.rtt ? Net.rtt * .7 + d * .3 : d); pause = pause > 60 ? pause * .9 : 0; Net.dberr = ''; }, e => { Net.dberr = code(e); Net.ev[2]++; pause = Math.min(3000, Math.max(200, pause * 2)); last = ''; if (width > 1) { width--; calmAt = now(); } if (/revoked|not_granted|disabled|removed|invalid_argument/.test(Net.dberr)) { Net.dbOk = false; say(); } }).then(() => { L.busy = false; });
 }, 30);

@@ -2,10 +2,10 @@
    left one is its mirror image). Everything here is in the space of the hands' camera: x right, y up, -z forward, metres. */
 window.HANDS = (() => {
 const T = window.THREE, V3 = T.Vector3, Qn = T.Quaternion, M4 = T.Matrix4, D2R = Math.PI / 180, lib = {}, jobs = {};
-const bytes = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }, arr = (s, A) => new A(bytes(s).buffer);
+const bytes = PICS.bytes, arr = (s, A) => new A(bytes(s).buffer);
 const basis = (l, d, n) => new Qn().setFromRotationMatrix(new M4().makeBasis(l, d, n));
 function load(id) {
-  return jobs[id] || (jobs[id] = fetch(`people/${id}_arm.json`).then(r => { if (!r.ok) throw new Error('arm ' + id); return r.json(); }).then(J => {
+  return jobs[id] || (jobs[id] = PICS.json(`people/${id}_arm.json`).then(J => {
     const n = J.n, q = arr(J.pos, Uint16Array), nr = arr(J.nor, Int8Array), c = arr(J.col, Uint8Array), ix = arr(J.idx, Uint16Array), uv = new T.BufferAttribute(arr(J.uv, Uint16Array), 2, true), ji = new T.BufferAttribute(arr(J.ji, Uint8Array), 4), jw = new T.BufferAttribute(arr(J.jw, Uint8Array), 4, true), col = new Uint8Array(n * 3); for (let i = 0; i < n; i++) col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = c[i];
     const L = lib[id] = { id, side: {} };
     for (const s of 'RL') { const m = s === 'R' ? 1 : -1, g = new T.BufferGeometry(), p = new Float32Array(n * 3), nn = new Int8Array(n * 3), tri = new Uint16Array(ix);
@@ -81,5 +81,7 @@ function make(id, s) {
     return A; };
   A.fingers(POSE.relax); return A;
 }
-return { load, make, grip, thumbTo, mixPose, blank, fist, POSE, lib, ready: id => !!lib[id] };
+/* takes something that is no longer in anybody's hands off the graphics chip: its bones (a small picture) and, if asked, its shapes. Should it be used once more, three.js brings it back by itself */
+const free = (o, shapes) => { if (o) o.traverse(x => { if (x.isSkinnedMesh) x.skeleton.dispose(); if (shapes && x.geometry) x.geometry.dispose(); }); };
+return { free, load, make, grip, thumbTo, mixPose, blank, fist, POSE, lib, ready: id => !!lib[id] };
 })();
