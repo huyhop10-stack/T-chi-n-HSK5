@@ -1,8 +1,10 @@
 # Từ Chiến HSK5
 
-Game bắn súng chiến thuật để ôn từ vựng HSK5, chơi một mình hoặc hai người ở xa nhau. Đây là bản cài được lên Màn hình chính của điện thoại.
+Game bắn súng chiến thuật để ôn từ vựng HSK5, chơi một mình hoặc hai người ở xa nhau. Đây là bản cài được lên điện thoại và máy tính.
 
 **Cài trên iPhone:** mở trang bằng Safari, bấm Chia sẻ, chọn *Thêm vào MH chính*, rồi mở game từ biểu tượng mới.
+
+**Cài trên máy tính (Windows, Mac, Linux):** mở trang bằng Chrome hoặc Edge, bấm *CÀI LÊN MÁY TÍNH* ở sảnh, rồi bấm *Cài đặt*. Trên Safari của Mac: menu *Tệp*, chọn *Thêm vào Dock*. Game mở trong cửa sổ riêng và tự báo khi có bản mới.
 
 **Chơi hai người:** hai máy cần cùng một *mã đôi* (ở phần Chơi online). Gửi mã cho người kia một lần là xong.
 

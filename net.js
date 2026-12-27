@@ -6,7 +6,7 @@
 {
 const listeners = new Set(), fire = () => listeners.forEach(f => f());
 const cid = Math.random().toString(36).slice(2, 12), born = performance.now();
-const Net = window.Net = { v: 24, status: 'wait', err: '', dberr: '', lobby: null, room: false, code: '', host: false, rtt: 0, ev: [0, 0, 0, 0], onStatus: f => { listeners.add(f); f(); } };
+const Net = window.Net = { v: 25, status: 'wait', err: '', dberr: '', lobby: null, room: false, code: '', host: false, rtt: 0, ev: [0, 0, 0, 0], onStatus: f => { listeners.add(f); f(); } };
 const say = () => { const s = Net.roomOk || Net.dbOk ? 'on' : Net.roomOk === false && Net.dbOk === false ? 'off' : 'wait'; if (s !== Net.status) { Net.status = s; fire(); } };
 const code = e => (e && e.code) || 'error', now = () => performance.now();
 let mine = { cid, n: 'Người chơi' }, first = null;

@@ -539,12 +539,14 @@ function lockPointer() {
   try { const r = canvas.requestPointerLock({ unadjustedMovement: true }); if (r && r.then) r.then(() => { rawInput = true; }, e => { noRaw = !!e && e.name === 'NotSupportedError'; plain(); }); else plain(); } catch (e) { plain(); }
 }
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement) { if (primed && state === 'menu') { primed = 0; document.exitPointerLock(); return; } primed = 0; if (ON) ON.caught = true; showPause(false); }
+  if (document.pointerLockElement) { fullScreen(); if (primed && state === 'menu') { primed = 0; document.exitPointerLock(); return; } primed = 0; if (ON) ON.caught = true; showPause(false); }
   else if (state === 'play' || state === 'buy' || FIN && state === 'over') showPause(true);
 });
 function showPause(on) { const go = !!ON && !TOUCH && !ON.caught; if (on && TOUCH) FG.drop(); $('pause').classList.toggle('go', go); $('pause').firstElementChild.textContent = go ? 'BẤM CHUỘT ĐỂ VÀO TRẬN' : ON ? 'TRẬN VẪN ĐANG CHẠY' : 'TẠM DỪNG'; if (AC && on && FIN && !ON) AC.suspend(); $('pause').classList.toggle('on', on); if (!on) wakeSound(); if (on) $('pInfo').textContent = 'Đang chạy ' + Math.round(STAGE.fps) + ' khung hình mỗi giây · độ nét ' + STAGE.ratio.toFixed(2).replace('.', ',') + (STAGE.Q ? '' : ' · đồ họa nhẹ'); }
 canvas.addEventListener('mousedown', e => { if (!locked() && (state === 'play' || state === 'buy')) { audioInit(); lockPointer(); } });
-$('resume').onclick = () => { audioInit(); if (state !== 'duel') lockPointer(); showPause(false); }; $('dPs').onclick = () => { if (!ON && duel && !duel.locked) { SFX.click(); showPause(true); } };
+/* A browser hands out the mouse again only about a second after Esc. So on a computer the pause stays until the mouse is really caught ('pointerlockchange' takes it away), or the match would go on without it (v25) */
+let catching = 0; const needsMouse = () => state === 'play' || state === 'buy' || state === 'over'; function catchMouse() { const t0 = performance.now(), id = ++catching, go = () => { if (id !== catching || !$('pause').classList.contains('on') || document.pointerLockElement) return; if (!needsMouse() || performance.now() - t0 > 2600) return showPause(false); lockPointer(); setTimeout(go, 320); }; go(); }
+$('resume').onclick = () => { audioInit(); if (TOUCH) { if (state !== 'duel') lockPointer(); showPause(false); } else if (needsMouse()) catchMouse(); else { fullScreen(); showPause(false); } }; $('dPs').onclick = () => { if (!ON && duel && !duel.locked) { SFX.click(); showPause(true); } };
 $('pause').addEventListener('click', e => { if (e.target === $('pause') && $('pause').classList.contains('go')) { audioInit(); lockPointer(); } }); // 'go': nothing but the mouse is missing
 $('quit').onclick = () => { if (ON) return netLeave(); store.set('solo', null); state = 'menu'; clearFx(); duel = null; ['duel', 'dead'].forEach(i => $(i).classList.remove('on')); showPause(false); $('hud').style.display = 'none'; $('menu').classList.add('on'); enemies.forEach(e => bury(e.g)); enemies = []; };
 $('quit').addEventListener('click', e => { const b = $('quit'); if (b.sure) return; e.stopImmediatePropagation(); b.sure = true; b.textContent = 'BẤM LẦN NỮA ĐỂ RỜI TRẬN'; setTimeout(() => { b.sure = false; b.textContent = 'VỀ SẢNH'; }, 3000); }, true);
@@ -580,6 +582,7 @@ function pressAct(act) {
 document.addEventListener('keydown', e => {
   const k = e.code; if (!e.repeat) (keys._downAt || (keys._downAt = {}))[k] = performance.now(); keys[k] = true;
   if (capture) { e.preventDefault(); keys[k] = false; capture(k); return; }
+  if (k === 'Escape' && document.pointerLockElement && document.fullscreenElement) { document.exitPointerLock(); return; } // the browser left Esc to the game: the mouse comes free, and that is the pause
   if (state === 'duel') { const p = $('pause').classList.contains('on'); if (k === 'Escape' && !ON && duel && !duel.locked) { if (!e.repeat) showPause(!p); return; } if (p && !ON) { e.preventDefault(); return; } duelKey(e, k, actOf(k, true)); return; }
   if (FIN && FIN.cine) { if (!e.repeat && (k === 'Space' || k === 'Enter')) skipFin(); return; }
   const act = actOf(k);
@@ -1220,7 +1223,7 @@ $('play').onclick = () => {
 };
 $('asBack').onclick = () => { if (ON) return netLeave(); $('agentSel').classList.remove('on'); $('menu').classList.add('on'); leaveLobby(); };
 $('asLock').onclick = () => {
-  audioInit(); fullScreen(); if (ON) { SFX.lockIn(); primeMouse(); buildVM(); ON.rdy = ON.id; newGear(); $('asLock').disabled = true; $('asLock').textContent = 'CHỜ NGƯỜI KIA…'; netSend(); return; }
+  audioInit(); if (TOUCH) fullScreen(); if (ON) { SFX.lockIn(); primeMouse(); buildVM(); ON.rdy = ON.id; newGear(); $('asLock').disabled = true; $('asLock').textContent = 'CHỜ NGƯỜI KIA…'; netSend(); return; }
   SFX.lockIn(); whenReady(() => { $('agentSel').classList.remove('on'); leaveLobby();
     $('hud').style.display = 'block';
     lockPointer(); newMatch(); showPause(false);
@@ -1709,7 +1712,7 @@ function comeBack() {
   const here = () => W.length && Net.status === 'on' && Net.inRoom(B.rm).some(p => !!p.host !== B.host), draw = () => { const h = !!here(); if ($('backGo').hidden === h) { $('backGo').hidden = !h; $('backT').textContent = h ? 'Người chơi cùng đang chờ bạn. Chạm VÀO TIẾP để chơi tiếp với tỉ số cũ.' : 'Đang tìm lại người chơi cùng để vào tiếp trận vừa rồi…'; } };
   backT = setInterval(() => { if (ON || joining) return forget(); if (performance.now() - t0 > 85000) { forget(); $('onMsg').textContent = 'Không thấy người chơi cùng nữa, trận trước đã dừng.'; return; } draw(); }, 250);
   $('backGo').onclick = async () => { // one touch is needed: without it an iPhone keeps the page silent
-    audioInit(); SFX.click(); fullScreen(); if (!here() || joining || ON) return; primeMouse(); clearInterval(backT); joining = true;
+    audioInit(); SFX.click(); if (TOUCH) fullScreen(); if (!here() || joining || ON) return; primeMouse(); clearInterval(backT); joining = true;
     try { await Net.enter(B.rm, B.host, { n: myName(), bk: B.cid }); } catch (e) { joining = false; return forget(); }
     joining = false; ON = netNew(B.host); ON.id = ON.rdy = B.g.id; ON.mode = B.g.m === 'duel' ? 'duel' : 'coop'; ON.map = map; ON.phase = 'pick'; ON.old = B; ON.bk = B.cid; if (B.host) { ON.g = Object.assign({}, B.g, { ph: 'back' }); ON.back = true; } $('menu').classList.remove('on'); $('backTip').classList.remove('on'); $('load').classList.add('on'); netSend();
   };
@@ -1717,7 +1720,7 @@ function comeBack() {
 function soloBack() {
   const o = store.get('solo', null), map = o && MAPS.find(m => m.id === o.map); if (!map || !o.M || !(o.n > 0) || Date.now() - o.t > 18e5 || !AGENTS.some(a => a.id === o.ag)) return; STAGE.prepare(map.id);
   $('backT').textContent = `Trận một mình ở ${map.name}: vòng ${o.n}, tỉ số ${o.M.us} : ${o.M.them}. Chơi tiếp từ đầu vòng này?`; $('backGo').textContent = 'CHƠI TIẾP'; $('backGo').hidden = false; $('backTip').classList.add('on');
-  $('backGo').onclick = () => { audioInit(); fullScreen(); if (!W.length || ON) return; $('backTip').classList.remove('on'); S.agent = o.ag; fixMap = map; SFX.lockIn(); whenReady(() => { $('menu').classList.remove('on'); $('hud').style.display = 'block'; lockPointer(); newMatch(o); showPause(false); setTimeout(() => { if (!locked() && state !== 'menu') showPause(true); }, 400); }); };
+  $('backGo').onclick = () => { audioInit(); if (TOUCH) fullScreen(); if (!W.length || ON) return; $('backTip').classList.remove('on'); S.agent = o.ag; fixMap = map; SFX.lockIn(); whenReady(() => { $('menu').classList.remove('on'); $('hud').style.display = 'block'; lockPointer(); newMatch(o); showPause(false); setTimeout(() => { if (!locked() && state !== 'menu') showPause(true); }, 400); }); };
 }
 $('backX').onclick = () => { forget(); store.set('solo', null); SFX.click(); }; setTimeout(() => { const on = () => $('backTip').classList.contains('on'); comeBack(); if (!on()) soloBack(); if (!on()) want(0); }, 60); // whoever comes back into a match gets the map of that match and no other one
 async function netLeave(msg) {
@@ -1778,12 +1781,16 @@ function lieDown() {
   if (t && !turnSaid && state !== 'duel') { turnSaid = true; const b = $('turnTip'); b.classList.add('on'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove('on'), 4200); } else if (!t) $('turnTip').classList.remove('on');
 }
 const canFull = () => !!document.documentElement.requestFullscreen && !/iPhone|iPod/.test(navigator.userAgent);
-function drawFull() { const all = S.turn === 'all' && VIEW.turned; $('openFull').lastElementChild.textContent = document.fullscreenElement || all ? 'THU LẠI' : 'TOÀN MÀN HÌNH'; $('openFull').hidden = !TOUCH || !(canFull() || VIEW.framed || VIEW.turned); }
-$('openFull').onclick = () => { audioInit(); if (canFull()) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else fullScreen(); return; } if (VIEW.upright()) { S.turn = S.turn === 'all' ? 'auto' : 'all'; saveS(); turnSaid = false; markTurn(); lieDown(); return; } $('fullTip').classList.add('on'); };
+function drawFull() { const all = S.turn === 'all' && VIEW.turned; $('openFull').lastElementChild.textContent = document.fullscreenElement || all ? 'THU LẠI' : 'TOÀN MÀN HÌNH'; $('openFull').hidden = !(canFull() && (TOUCH || document.fullscreenEnabled !== false) || TOUCH && (VIEW.framed || VIEW.turned)); }
+$('openFull').onclick = () => { audioInit(); if (canFull()) { const on = !document.fullscreenElement; if (!TOUCH) { S.full = on; saveS(); } if (on) fullScreen(); else document.exitFullscreen().catch(() => {}); return; } if (VIEW.upright()) { S.turn = S.turn === 'all' ? 'auto' : 'all'; saveS(); turnSaid = false; markTurn(); lieDown(); return; } $('fullTip').classList.add('on'); };
 $('fullX').onclick = () => $('fullTip').classList.remove('on'); $('fullCopy').onclick = async () => { const b = $('fullCopy'); try { await navigator.clipboard.writeText($('fullLink').textContent); b.textContent = 'ĐÃ CHÉP'; } catch (e) { b.textContent = 'GIỮ VÀO LINK ĐỂ CHÉP'; } setTimeout(() => b.textContent = 'CHÉP LINK', 2500); };
 document.querySelectorAll('.flipB').forEach(b => b.onclick = () => { S.flip = !S.flip; saveS(); lieDown(); });
-addEventListener('resize', () => drawFull()); document.addEventListener('fullscreenchange', () => drawFull()); drawFull();
-function fullScreen() { if (TOUCH && !document.fullscreenElement && document.documentElement.requestFullscreen) { try { document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) {} } }
+addEventListener('resize', () => drawFull()); drawFull();
+let escOurs = false; /* On a computer (v25) Esc means pause and not also "leave the full screen", where the browser leaves that key to the game; then whoever holds Esc down or presses F11 really wants the window back, and the next click must not fill the screen again */
+document.addEventListener('fullscreenchange', () => { drawFull(); if (TOUCH) return; if (!document.fullscreenElement) { if (escOurs) { S.full = escOurs = false; saveS(); } return; } if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).then(() => { escOurs = !!document.fullscreenElement; }, () => {}); });
+const wantFull = () => TOUCH || (S.full == null ? !!(window.APP && APP.alone) : S.full); // on a computer only for whoever asked for it, and in the installed app from the start
+/* A click pays for one wish only: whoever asks for the screen first gets no mouse any more, the other way round both come. So where a click on a computer also catches the mouse, 'pointerlockchange' asks for the screen. */
+function fullScreen() { if (wantFull() && !document.fullscreenElement && document.documentElement.requestFullscreen) { try { document.documentElement.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) {} } }
 const setTouch = on => { TOUCH = on; document.body.classList.toggle('tc', on); }; setTouch(TOUCH);
 let touchedAt = -1e9; addEventListener('touchstart', () => { touchedAt = performance.now(); }, { capture: true, passive: true }); addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { touchedAt = performance.now(); if (!TOUCH) setTouch(true); } if (e.pointerType === 'mouse' && TOUCH && e.isTrusted && performance.now() - touchedAt > 2000 && !/iPhone|iPod/.test(navigator.userAgent)) setTouch(false); }, true); // only a real mouse switches the phone controls off, never what a phone makes up after a touch
 /* Fingers (v19). Touch events tell with every message which fingers are on the glass, so a finger whose lifting got lost is let go with the next touch,
