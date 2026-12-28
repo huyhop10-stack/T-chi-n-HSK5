@@ -370,7 +370,7 @@ function freshBodies() {
 }
 
 /* ---------------- game state ---------------- */
-const P = { pos: new THREE.Vector3(0, 0, 27), vel: new THREE.Vector3(), yaw: 0, pitch: 0, ground: true, crouch: 0, hp: 100, shield: false, dash: 0, dashDir: new THREE.Vector3(), stepT: 0, ammo: 25, reserve: 75, reload: 0, recoil: 0, fireCD: 0, ads: 0, weapon: 'gun', swap: 0, knifeCD: 0, swing: 0, swingHeavy: false, flo: null };
+const P = { pos: new THREE.Vector3(0, 0, 27), vel: new THREE.Vector3(), yaw: 0, pitch: 0, ground: true, crouch: 0, hp: 100, shield: false, dash: 0, dashDir: new THREE.Vector3(), stepT: 0, ammo: 25, reserve: 75, reload: 0, recoil: 0, sway: 0, fireCD: 0, ads: 0, weapon: 'gun', swap: 0, knifeCD: 0, swing: 0, swingHeavy: false, flo: null };
 const keys = {};
 let capture = null;
 let state = 'menu'; // menu | buy | play | duel | dead | over | end
@@ -509,16 +509,19 @@ function drawXH(ctx, size, x, err) {
   ctx.clearRect(0, 0, size, size);
   const c = size / 2, rects = [];
   for (const [L, dyn] of [[x.in, 1], [x.out, 0]]) {
-    const [on, l, t, o, a] = L; if (!on || l <= 0 || t <= 0) continue;
-    const off = Math.round(o + (dyn ? err : err * 0.6));
+    const [on, l0, t, o, a] = L; if (!on || l0 <= 0 || t <= 0) continue;
+    const off = Math.round(o + (dyn ? err : err * 0.6)), l = l0 + (dyn ? Math.round(Math.min(5, err * .08)) : 0);
     const h = Math.floor(t / 2);
     rects.push([c - h, c - off - l, t, l, a], [c - h, c + off, t, l, a], [c - off - l, c - h, l, t, a], [c + off, c - h, l, t, a]);
   }
   if (x.dot) { const h = Math.floor(x.dotT / 2); rects.push([c - h, c - h, x.dotT, x.dotT, x.dotO]); }
+  else if (err > 8) rects.push([c - 1, c - 1, 2, 2, Math.min(.9, (err - 8) / 8)]); // the lines are far apart: a dot keeps the middle
   if (x.ol) { ctx.fillStyle = '#000'; for (const [rx, ry, w, h, a] of rects) { ctx.globalAlpha = x.olO * a; ctx.fillRect(rx - x.olT, ry - x.olT, w + 2 * x.olT, h + 2 * x.olT); } }
   ctx.fillStyle = x.c; for (const [rx, ry, w, h, a] of rects) { ctx.globalAlpha = a; ctx.fillRect(rx, ry, w, h); }
   ctx.globalAlpha = 1;
 }
+/* in the scope the lines of the reticle stand where those of the crosshair would be: there a thin ring shows how far a bullet may stray */
+function drawRing(ctx, size, x, r) { ctx.clearRect(0, 0, size, size); for (const [c, w, a] of [['#000', 3.5, .35], [x.c, 1.5, .95]]) { ctx.globalAlpha = a; ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(size / 2, size / 2, Math.min(r, size / 2 - 3), 0, 2 * Math.PI); ctx.stroke(); } ctx.globalAlpha = 1; }
 const xhCode = x => [x.c.slice(1), [x.ol, x.olO, x.olT].join(','), [x.dot, x.dotT, x.dotO].join(','), x.in.join(','), x.out.join(','), [x.mv, x.fe].join(',')].join(';');
 function xhParse(s) {
   const p = s.trim().replace(/^#/, '').split(';'); if (p.length < 6 || !/^[0-9a-f]{6}$/i.test(p[0])) return null;
@@ -605,10 +608,13 @@ function startReload() { if (P.weapon !== 'gun' || P.reload > 0 || P.ammo === 25
 /* ---------------- shooting & duels ---------------- */
 const ray = new THREE.Raycaster(), UP = new THREE.Vector3(0, 1, 0);
 const ADS_FOV = 32, ADS_K = Math.tan(ADS_FOV * Math.PI / 360) / Math.tan(46 * Math.PI / 360); // 2.5x zoom; ADS_K keeps the aiming speed felt on screen as it was with the original 1.7x
+/* How far a bullet may stray from the crosshair (v26, the user: "khi đứng yên thì đường đạn ổn định vào tâm ngắm", on the move it strays by chance, "giống như CS2 hoặc Valorant"). Half angle of a cone in radians.
+   On the ground and slower than STILL (a quarter of the running speed): 0, every bullet goes where the crosshair is, shot after shot. Walking about 2 degrees, running 6, crouched .8; most in the air, and for a moment after a hard landing. The crosshair opens with it. */
+const STILL = 1.7, LANDED = .2;
 function spread() {
-  const sp = Math.hypot(P.vel.x, P.vel.z);
-  let s = sp > 3.4 ? 0.07 : sp > 0.6 ? 0.018 : 0.004;
-  if (!P.ground) s += 0.12; if (P.crouch > .5) s *= .6; return (s + P.recoil * 0.03) * (1 - .7 * P.ads);
+  const sp = Math.hypot(P.vel.x, P.vel.z); let s = sp <= STILL ? 0 : sp < 3.1 ? (sp - STILL) * .025 : Math.min(.16, .035 + (sp - 3.1) * .0205);
+  if (P.crouch > .5) s *= .6; if (!P.ground) s = Math.max(s, .2); else if (P.sway > 0) s = Math.max(s, .12 * P.sway / LANDED);
+  return s * (1 + .2 * Math.min(2.5, Math.max(0, P.recoil - 1))) * (1 - .5 * P.ads);
 }
 function aimPoint(maxD, minD = 0) {
   const dir = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(P.pitch, P.yaw, 0, 'YXZ'));
@@ -703,20 +709,21 @@ function knifeAttack(heavy) {
   if (h.object.userData.enemy) { duelKnife = true; startDuel(h.object.userData.enemy, 'easy'); }
   else { const m = h.object.userData.m; m && m !== 'stone' && m !== 'tile' ? SFX.thud(m) : SFX.clink(); if (!h.object.userData.soft) FX.hit(h.point, h.face.normal, 'knife', m); }
 }
-let duelKnife = false;
+let duelKnife = false, strays = 0; // strays: shots fired on the run one after the other, without a hit
 function fire() {
   if (P.reload > 0 || P.fireCD > 0 || P.climb) return;
   if (P.ammo <= 0) { P.fireCD = .3; SFX.empty(); startReload(); return; }
   const kick = P.recoil * .006; P.ammo--; P.fireCD = 0.115; P.recoil = Math.min(P.recoil + 1, 6);
   if (VW.name === 'inspect' || VW.name === 'draw') SHOTS.stop(gunSnd, .06); SHOTS.shot(skin.id) || SFX.shot();
-  const s = spread();
-  const dir = new THREE.Vector3(rnd(-s, s), rnd(-s, s), -1).normalize().applyEuler(new THREE.Euler(P.pitch + kick, P.yaw, 0, 'YXZ')); // where the crosshair is, also while the rifle climbs
+  const s = spread(), r = Math.tan(s * Math.sqrt(Math.random())), a = rnd(0, 2 * Math.PI); // anywhere in the cone, no place likelier than another
+  const dir = new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, -1).normalize().applyEuler(new THREE.Euler(P.pitch + kick, P.yaw, 0, 'YXZ')); // where the crosshair is, also while the rifle climbs
   ray.set(camera.position, dir); ray.far = 200;
   const targets = solid.concat(floor, dense(), enemies.filter(e => e.alive).map(e => e.hit));
   const h = ray.intersectObjects(targets, false)[0];
   const end = h ? h.point : camera.position.clone().addScaledVector(dir, 80);
   shotLook(end); if (h) { const u = h.object.userData; if (u.enemy) FX.hit(h.point, dir.clone().negate(), 'body'); else if (!u.soft) { const heap = soil(h.point, dir); FX.hit(h.point, heap || h.object === floor ? UP : h.face.normal, 'wall', heap ? mapDef.id === 'tuyet' ? 'snow' : 'sand' : h.object === floor ? under(h.point.x, h.point.z, 0) : u.m); } }
   if (ON) { ON.sn++; ON.se = [r2(end.x), r2(end.y), r2(end.z)]; }
+  strays = s < .06 || h && h.object.userData.enemy ? 0 : strays + 1; if (strays === 7 && (S.stillTip | 0) < 3) { S.stillTip = (S.stillTip | 0) + 1; saveS(); feed('Đứng yên rồi bắn thì đạn vào đúng tâm ngắm'); }
   if (P.ammo === 0) startReload(); hudAmmo();
   for (const e of enemies) if (e.alive && e.blind <= 0 && e.g.position.distanceTo(P.pos) < 28) { e.at = 0; e.alerted = 3; e.detect = Math.min(.9, e.detect + .25); }
   if (h && h.object.userData.enemy) {
@@ -953,7 +960,7 @@ function updatePlayer(dt, canMove) {
   if (dashing) { P.dash -= dt; if (P.dash <= 0) { P.vel.x *= .25; P.vel.z *= .25; $('dash').style.opacity = 0; } }
   const sf = e.jump || e.land > 2 || e.climb || e.step ? under(s.x, s.z, e.climb === 1 ? s.climb.y : s.y) : '';
   if (e.jump) { P.jq = -9; SFX.jump(sf); } if (e.step) { dipV -= .10; SFX.step(sf); }
-  if (e.land) { VW.land(e.land); if (e.land > 2) { dipV -= Math.min(10, e.land) * .055; SFX.land(sf, Math.min(1, e.land / 8)); FX.foot(s.x, s.y, s.z, sf, Math.min(1, e.land / 8)); } }
+  if (e.land) { VW.land(e.land); if (e.land > 2) { P.sway = LANDED; dipV -= Math.min(10, e.land) * .055; SFX.land(sf, Math.min(1, e.land / 8)); FX.foot(s.x, s.y, s.z, sf, Math.min(1, e.land / 8)); } }
   if (e.climb === 1) { P.jq = -9; P.ads = Math.min(P.ads, .3); keys[S.kb.ads] = false; $('bAds').classList.remove('on'); SFX.grab(sf, s.climb.hang); CLB.side = Math.random() < .5 ? -1 : 1; } else if (e.climb === 2) { if ((S.climbs | 0) < 4) { S.climbs = (S.climbs | 0) + 1; saveS(); } dipV -= .22; SFX.step(sf); FX.foot(s.x, s.y, s.z, sf, .3); }
   const sp = Math.hypot(P.vel.x, P.vel.z);
   if (P.ground && sp > 4.5 && P.dash <= 0) { P.stepT -= dt * sp; if (P.stepT <= 0) { P.stepT = 2.5; const f = under(s.x, s.z, s.y); SFX.step(f); if (f === 'snow' || f === 'sand' || f === 'dirt') FX.foot(s.x, s.y, s.z, f, .22, P.vel.x * .1, P.vel.z * .1); for (const e of enemies) if (e.alive && e.g.position.distanceTo(P.pos) < 14) { e.at = 0; e.alerted = 2.5; } } }
@@ -1065,7 +1072,7 @@ let hudAds = false, still = 0; function beat(now) {
     if (state !== 'duel') updateFx(dt);
     if (learnT > 0) { learnT -= dt; if (learnT <= 0) $('learn').classList.remove('show'); }
     if (P.reload > 0) { P.reload -= dt; if (P.reload <= 0) { const n = Math.min(25 - P.ammo, P.reserve); P.ammo += n; P.reserve -= n; hudAll(); } }
-    P.fireCD -= dt; P.recoil = Math.max(0, P.recoil - dt * 8);
+    P.fireCD -= dt; P.recoil = Math.max(0, P.recoil - dt * 8); P.sway = Math.max(0, P.sway - dt);
     if (state === 'play' && P.weapon === 'gun' && K('fire') && P.fireCD <= 0 && P.swap <= .15 && locked() && !VFX.CAM.on) fire(); // hold to fire
   }
   if (aimLerp) { aimLerp.t = Math.min(1, aimLerp.t + dt * 5); const k = 1 - (1 - aimLerp.t) ** 3; P.yaw = aimLerp.y0 + angDiff(aimLerp.yaw, aimLerp.y0) * k; P.pitch = aimLerp.p0 + (aimLerp.pitch - aimLerp.p0) * k; if (aimLerp.t >= 1) aimLerp = null; }
@@ -1093,8 +1100,9 @@ let hudAds = false, still = 0; function beat(now) {
   if (!paused) { FX.step(dt); VFX.step(dt, camera); BADGE.step(dt); }
   put($('vig'), 'background', dn && !(ON && ON.spec) ? 'radial-gradient(70% 85% at 50% 50%, rgba(120,10,0,.12) 25%, rgba(200,24,10,.62))' : P.stealth > 0 ? 'radial-gradient(75% 90% at 50% 50%, transparent 45%, rgba(130,50,235,.5))' : 'none');
   // crosshair
-  const err = (S.xh.mv ? Math.min(14, sp * 1.6 + (P.ground ? 0 : 10)) : 0) + (S.xh.fe ? P.recoil * 2 : 0), xk = P.ads > .6 || dn ? -1 : P.weapon === 'knife' ? 0 : Math.round(err * 2) / 2;
-  if (xk !== xhK) { xhK = xk; if (xk < 0) xhCtx.clearRect(0, 0, 200, 200); else drawXH(xhCtx, 200, S.xh, xk); }
+  const wide = S.xh.mv && P.weapon === 'gun' ? Math.min(92, Math.tan(spread()) / Math.tan(camera.fov * Math.PI / 360) * VIEW.h / 2) : 0; // as wide as the bullets may stray on this screen
+  const err = Math.min(48, wide) /* wider than that the lines are lost on a big screen */ + (S.xh.fe ? P.recoil * 2 : 0), xk = dn ? -1 : P.weapon === 'knife' ? 0 : P.ads > .6 ? wide > 1 ? 1000 + Math.round(wide * 2) / 2 : -1 : Math.round(err * 2) / 2; // in the scope only while it strays
+  if (xk !== xhK) { xhK = xk; if (xk < 0) xhCtx.clearRect(0, 0, 200, 200); else if (xk >= 1000) drawRing(xhCtx, 200, S.xh, xk - 1000); else drawXH(xhCtx, 200, S.xh, xk); }
   // clock
   const t = Math.ceil(state === 'buy' ? buyT : roundTimer); put($('clock'), 'text', state === 'buy' ? '0:0' + Math.max(0, t) : Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'));
   put($('clock'), 'color', state !== 'buy' && roundTimer < 15 ? 'var(--red)' : '');
@@ -1330,13 +1338,13 @@ function keyName(c) {
   const M2 = { Mouse0: 'Chuột trái', Mouse1: 'Chuột giữa', Mouse2: 'Chuột phải', Mouse3: 'Chuột 4', Mouse4: 'Chuột 5', ShiftLeft: 'Shift', ShiftRight: 'Shift P', ControlLeft: 'Ctrl', ControlRight: 'Ctrl P', AltLeft: 'Alt', AltRight: 'Alt P', CapsLock: 'Caps', Backquote: '`', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Minus: '-', Equal: '=', Space: 'Space', Tab: 'Tab', Enter: 'Enter' };
   return M2[c] || c.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ');
 }
-const KEYDESC = { fwd: 'Di chuyển (chạy có tiếng chân)', walk: 'Đi bộ êm, ít bị phát hiện', crouch: 'Ngồi', jump: 'Nhảy; chạy tới và nhảy để trèo lên thùng, bục', reload: 'Thay đạn', inspect: 'Múa cận chiến, hoặc ngắm skin súng đang cầm (mỗi loại một kiểu)', ab3: 'Kỹ năng 1 của đặc vụ', ab1: 'Kỹ năng 2 của đặc vụ', ab2: 'Kỹ năng 3 của đặc vụ', ult: 'Tối thượng (nạp bằng điểm hạ)', a1: 'Chọn đáp án khi đấu súng (hoặc bấm chuột)' };
+const KEYDESC = { fwd: 'Di chuyển (chạy có tiếng chân, vừa chạy vừa bắn thì đạn lệch)', walk: 'Đi bộ êm, ít bị phát hiện, đạn lệch ít hơn khi chạy', crouch: 'Ngồi', jump: 'Nhảy; chạy tới và nhảy để trèo lên thùng, bục', reload: 'Thay đạn', inspect: 'Múa cận chiến, hoặc ngắm skin súng đang cầm (mỗi loại một kiểu)', ab3: 'Kỹ năng 1 của đặc vụ', ab1: 'Kỹ năng 2 của đặc vụ', ab2: 'Kỹ năng 3 của đặc vụ', ult: 'Tối thượng (nạp bằng điểm hạ)', a1: 'Chọn đáp án khi đấu súng (hoặc bấm chuột)' };
 function drawKeyList() {
   const rows = Object.keys(KEYDESC).map(a => {
     const k = a === 'fwd' ? ['fwd', 'left', 'back', 'right'].map(x => keyName(S.kb[x])).join('') : a === 'a1' ? ['a1', 'a2', 'a3', 'a4'].map(x => keyName(S.kb[x])).join(' ') : keyName(S.kb[a]);
     return `<kbd>${esc(k)}</kbd><span>${KEYDESC[a]}</span>`;
   });
-  rows.splice(5, 0, `<kbd>${esc(keyName(S.kb.fire))}</kbd><span>Bắn. Trúng đầu = câu dễ, trúng thân = câu trung bình. Bị bắn sau lưng = câu khó (gõ pinyin, nối từ, xếp câu)</span>`, `<kbd>${esc(keyName(S.kb.ads))}</kbd><span>Giữ để nhìn qua ống ngắm (phóng to 2,5 lần, bắn chuẩn hơn, đi chậm hơn)</span>`, `<kbd>${esc(keyName(S.kb.gun))} / ${esc(keyName(S.kb.knife))}</kbd><span>Đổi súng / dao (hoặc lăn chuột). Dao chạy nhanh hơn, chém trúng = câu dễ và +1 điểm tối thượng</span>`);
+  rows.splice(5, 0, `<kbd>${esc(keyName(S.kb.fire))}</kbd><span>Bắn. Đứng yên thì đạn vào đúng tâm ngắm. Trúng đầu = câu dễ, trúng thân = câu trung bình. Bị bắn sau lưng = câu khó (gõ pinyin, nối từ, xếp câu)</span>`, `<kbd>${esc(keyName(S.kb.ads))}</kbd><span>Giữ để nhìn qua ống ngắm (phóng to 2,5 lần, đi chậm hơn, vừa đi vừa bắn đỡ lệch hơn)</span>`, `<kbd>${esc(keyName(S.kb.gun))} / ${esc(keyName(S.kb.knife))}</kbd><span>Đổi súng / dao (hoặc lăn chuột). Dao chạy nhanh hơn, chém trúng = câu dễ và +1 điểm tối thượng</span>`);
   rows.push('<kbd>Esc</kbd><span>Tạm dừng</span>');
   $('keyList').innerHTML = rows.join('');
 }
